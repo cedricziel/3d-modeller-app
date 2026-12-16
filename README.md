@@ -18,8 +18,8 @@ An AI-first parametric CAD application for macOS. A model is a list of parameter
 
 ## Requirements
 
-- macOS 26.0+ on Apple Silicon
-- Xcode 26+ (Swift 6)
+- macOS 27.0+ on Apple Silicon
+- Xcode 27+ (Swift 6)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - An Anthropic API key (for Claude integration)
 

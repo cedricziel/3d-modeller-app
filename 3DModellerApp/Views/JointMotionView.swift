@@ -29,9 +29,9 @@ struct JointMotionView: View {
     var body: some View {
         Section("Motion") {
             LabeledContent("Value") {
-                Text(shownValue.map(motion.format) ?? "—")
-                    + Text(previewValue != nil ? "  preview" : result.driven ? "  driven" : "  free")
-                    .foregroundStyle(.secondary)
+                let value = Text(shownValue.map(motion.format) ?? "—")
+                let mode = Text(previewValue != nil ? "  preview" : result.driven ? "  driven" : "  free")
+                Text("\(value)\(mode.foregroundStyle(.secondary))")
             }
             if result.minimum != nil || result.maximum != nil {
                 LabeledContent("Limits", value: JointDrive.range(motion, result.minimum, result.maximum))

@@ -4,14 +4,14 @@ import PackageDescription
 let package = Package(
     name: "CADKernel",
     platforms: [
-        .macOS("26.0"),
-        .iOS("26.0"),
+        .macOS("27.0"),
+        .iOS("27.0"),
     ],
     products: [
         .library(name: "CADKernel", targets: ["CADKernel"])
     ],
     dependencies: [
-        .package(url: "https://github.com/SecondMouseAU/OCCTSwift.git", exact: "3.0.0")
+        .package(url: "https://github.com/SecondMouseAU/OCCTSwift.git", exact: "4.0.2")
     ],
     targets: [
         .target(
