@@ -91,6 +91,16 @@ struct SketchFeatureToolTests {
         ),
         (["type": "extrude", "sketch": "Sketch1", "distance": 3, "angle": 5], "'angle'"),
         (["type": "extrude", "sketch": "Sketch1", "extent": "upToFace"], "needs 'face'"),
+        (
+            ["type": "extrude", "sketch": "Sketch1", "extent": "symmetric", "distance": 4, "reversed": true],
+            "'reversed'"
+        ),
+        (
+            [
+                "type": "extrude", "sketch": "Sketch1", "extent": "throughAll", "operation": "cut", "body": "Body1",
+                "reversed": true,
+            ], "'reversed'"
+        ),
         (["type": "extrude", "sketch": "Sketch1", "extent": "sideways", "distance": 1], "'extent'"),
         (["type": "revolve", "sketch": "Sketch1"], "needs 'axis'"),
         (["type": "revolve", "sketch": "Sketch1", "axis": "Z", "distance": 3], "'distance'"),

@@ -381,7 +381,8 @@ extension ToolSchemas {
                 values: FeatureSpec.extents, required: false),
             ToolParameter(
                 name: "reversed", type: .boolean,
-                description: "extrude: go against the sketch normal, e.g. to cut into the face the sketch lies on.",
+                description:
+                    "extrude by distance: go against the sketch normal, e.g. to cut into the face the sketch lies on.",
                 required: false),
             .optionalString(
                 "face", description: "extrude upToFace: a face name or filter matching one planar face."),
