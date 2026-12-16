@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// LLM provider that integrates with the Anthropic Claude API
 public actor ClaudeProvider: LLMProvider {
@@ -8,7 +9,9 @@ public actor ClaudeProvider: LLMProvider {
     private let effort: String
     private let baseURL: URL
     private let idleTimeout: Duration
+    private let maxRetries: Int
     private let session: URLSession
+    private var pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     /// Initialize the Claude provider
     /// - Parameters:
@@ -17,6 +20,8 @@ public actor ClaudeProvider: LLMProvider {
     ///   - maxTokens: Maximum tokens in the response, thinking included (default: 64000)
     ///   - effort: How much the model thinks: low, medium, high, xhigh or max (default: medium)
     ///   - idleTimeout: How long the response stream may send nothing before the request fails (default: 120 s)
+    ///   - maxRetries: How often a request that is overloaded, rate-limited or dropped is retried before any
+    ///     of its output was reported (default: 2)
     public init(
         apiKey: String,
         model: String = "claude-opus-5-5",
@@ -24,6 +29,7 @@ public actor ClaudeProvider: LLMProvider {
         effort: String = "medium",
         baseURL: URL = URL(string: "https://api.anthropic.com")!,
         idleTimeout: Duration = .seconds(120),
+        maxRetries: Int = 2,
         session: URLSession = .shared
     ) {
         self.apiKey = apiKey
@@ -32,7 +38,12 @@ public actor ClaudeProvider: LLMProvider {
         self.effort = effort
         self.baseURL = baseURL
         self.idleTimeout = idleTimeout
+        self.maxRetries = maxRetries
         self.session = session
+    }
+
+    func setPause(_ pause: @escaping @Sendable (Duration) async throws -> Void) {
+        self.pause = pause
     }
 
     public func sendMessage(
@@ -55,6 +66,45 @@ public actor ClaudeProvider: LLMProvider {
     ) async throws -> LLMResponse {
         // A timeout ends the call only once `onEvent` returns, so it must return promptly.
         let request = try buildRequest(systemPrompt: systemPrompt, messages: conversationHistory, tools: tools)
+        var retries = 0
+        while true {
+            let reported = Mutex(false)
+            do {
+                return try await attempt(request) { event in
+                    reported.withLock { $0 = true }
+                    await onEvent(event)
+                }
+            } catch {
+                // A retry after output was reported would show that output twice.
+                guard retries < maxRetries, !reported.withLock({ $0 }),
+                    let delay = Self.retryDelay(after: error, retries: retries)
+                else { throw (error as? HTTPFailure)?.assistantError ?? error }
+                retries += 1
+                try await pause(delay)
+            }
+        }
+    }
+
+    /// How long to wait before retrying `error`, or nil when a retry would fail the same way
+    static func retryDelay(after error: any Error, retries: Int) -> Duration? {
+        let backoff = Duration.seconds(1 << retries)
+        switch error {
+        case let failure as HTTPFailure:
+            guard [408, 409, 429].contains(failure.status) || failure.status >= 500 else { return nil }
+            return failure.retryAfter.map { .seconds(min($0, 60)) } ?? backoff
+        case let error as URLError:
+            let transient: [URLError.Code] = [
+                .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+            ]
+            return transient.contains(error.code) ? backoff : nil
+        default:
+            return nil
+        }
+    }
+
+    private func attempt(
+        _ request: URLRequest, onEvent: @escaping @Sendable (LLMStreamEvent) async -> Void
+    ) async throws -> LLMResponse {
         let session = session
         let idleTimeout = idleTimeout
         let activity = ActivityClock()
@@ -92,7 +142,7 @@ public actor ClaudeProvider: LLMProvider {
                 activity.touch()
                 body.append(byte)
             }
-            throw httpError(
+            throw HTTPFailure(
                 status: httpResponse.statusCode,
                 body: String(data: body, encoding: .utf8) ?? "Unknown error",
                 retryAfter: httpResponse.value(forHTTPHeaderField: "Retry-After").flatMap { Double($0) }
@@ -126,6 +176,15 @@ public actor ClaudeProvider: LLMProvider {
             throw AssistantError.networkError("The response stream ended before the message was complete")
         }
         return finished
+    }
+
+    /// An error status, from the HTTP response or a stream `error` event; the caller sees `assistantError`
+    struct HTTPFailure: Error {
+        let status: Int
+        let body: String
+        let retryAfter: TimeInterval?
+
+        var assistantError: AssistantError { ClaudeProvider.httpError(status: status, body: body, retryAfter: retryAfter) }
     }
 
     static func httpError(status: Int, body: String, retryAfter: TimeInterval?) -> AssistantError {

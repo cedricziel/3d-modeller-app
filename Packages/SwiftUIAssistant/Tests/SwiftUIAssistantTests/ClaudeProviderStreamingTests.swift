@@ -9,6 +9,7 @@ struct ClaudeProviderStreamingTests {
     private struct Run {
         let result: Result<LLMResponse, any Error>
         let events: [LLMStreamEvent]
+        var pauses: [Duration] = []
 
         var response: LLMResponse {
             get throws { try result.get() }
@@ -21,10 +22,13 @@ struct ClaudeProviderStreamingTests {
     }
 
     private func stream(
-        _ scripts: [FakeSSEProtocol.Script], idleTimeout: Duration = .seconds(30)
+        _ scripts: [FakeSSEProtocol.Script], idleTimeout: Duration = .seconds(30), maxRetries: Int = 0
     ) async -> Run {
         let (session, baseURL) = FakeSSEProtocol.serving(scripts)
-        let provider = ClaudeProvider(apiKey: "test", baseURL: baseURL, idleTimeout: idleTimeout, session: session)
+        let provider = ClaudeProvider(
+            apiKey: "test", baseURL: baseURL, idleTimeout: idleTimeout, maxRetries: maxRetries, session: session)
+        let pauses = Mutex<[Duration]>([])
+        await provider.setPause { duration in pauses.withLock { $0.append(duration) } }
         let events = Mutex<[LLMStreamEvent]>([])
         let result: Result<LLMResponse, any Error>
         do {
@@ -35,7 +39,7 @@ struct ClaudeProviderStreamingTests {
         } catch {
             result = .failure(error)
         }
-        return Run(result: result, events: events.withLock { $0 })
+        return Run(result: result, events: events.withLock { $0 }, pauses: pauses.withLock { $0 })
     }
 
     private func stream(_ steps: FakeSSEProtocol.Step..., idleTimeout: Duration = .seconds(30)) async -> Run {
@@ -231,6 +235,60 @@ struct ClaudeProviderStreamingTests {
             return
         }
         #expect(message == "HTTP 500: boom")
+    }
+
+    @Test("An overloaded or rate-limited request is retried after the server's delay, or a backoff")
+    func retriesBeforeOutput() async throws {
+        let run = await stream(
+            [
+                FakeSSEProtocol.Script(status: 529, steps: [.data("{}")]),
+                FakeSSEProtocol.Script(status: 429, headers: ["Retry-After": "3"], steps: [.data("{}")]),
+                FakeSSEProtocol.Script(steps: [.data(SSEFixtures.textOnly)]),
+            ],
+            maxRetries: 2
+        )
+
+        #expect(try run.response.stopReason == .endTurn)
+        #expect(run.pauses == [.seconds(1), .seconds(3)])
+    }
+
+    @Test("A stream error event or dropped connection before any output is retried")
+    func retriesStreamFailures() async throws {
+        let run = await stream(
+            [
+                FakeSSEProtocol.Script(steps: [.data(SSEFixtures.messageStart + SSEFixtures.overloadedError)]),
+                FakeSSEProtocol.Script(steps: [.fail(.networkConnectionLost)]),
+                FakeSSEProtocol.Script(steps: [.data(SSEFixtures.textOnly)]),
+            ],
+            maxRetries: 2
+        )
+
+        #expect(try run.response.stopReason == .endTurn)
+        #expect(run.pauses.count == 2)
+    }
+
+    @Test("A failure after output was reported, a client error, or the last retry ends the turn")
+    func stopsRetrying() async throws {
+        let success = FakeSSEProtocol.Script(steps: [.data(SSEFixtures.textOnly)])
+        let afterOutput = await stream(
+            [FakeSSEProtocol.Script(steps: [.data(SSEFixtures.partialText + SSEFixtures.overloadedError)]), success],
+            maxRetries: 2
+        )
+        let badRequest = await stream(
+            [FakeSSEProtocol.Script(status: 400, steps: [.data("bad")]), success], maxRetries: 2)
+        let exhausted = await stream(
+            Array(repeating: FakeSSEProtocol.Script(status: 500, steps: [.data("boom")]), count: 3) + [success],
+            maxRetries: 2
+        )
+
+        #expect(afterOutput.error != nil && afterOutput.pauses.isEmpty)
+        #expect(badRequest.error != nil && badRequest.pauses.isEmpty)
+        guard case .providerError(let message)? = exhausted.error as? AssistantError else {
+            Issue.record("Expected a provider error, got \(String(describing: exhausted.error))")
+            return
+        }
+        #expect(message.hasPrefix("HTTP 500"))
+        #expect(exhausted.pauses == [.seconds(1), .seconds(2)])
     }
 
     @Test("sendMessage collects the stream into one response")

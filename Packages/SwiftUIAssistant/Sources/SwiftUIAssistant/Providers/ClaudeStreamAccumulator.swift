@@ -131,8 +131,8 @@ struct ClaudeStreamAccumulator {
         blocks[index]?["input"] = input
     }
 
-    /// Maps an `error` event to the error its HTTP status would have produced
-    static func streamError(_ error: [String: Any]) -> AssistantError {
+    /// Maps an `error` event to the failure its HTTP status would have produced
+    static func streamError(_ error: [String: Any]) -> any Error {
         let type = error["type"] as? String ?? "unknown_error"
         let message = error["message"] as? String ?? type
         let statuses = [
@@ -140,8 +140,8 @@ struct ClaudeStreamAccumulator {
             "permission_error": 403, "not_found_error": 404, "request_too_large": 413,
             "rate_limit_error": 429, "api_error": 500, "timeout_error": 504, "overloaded_error": 529,
         ]
-        guard let status = statuses[type] else { return .providerError("\(type): \(message)") }
-        return ClaudeProvider.httpError(status: status, body: "\(type): \(message)", retryAfter: nil)
+        guard let status = statuses[type] else { return AssistantError.providerError("\(type): \(message)") }
+        return ClaudeProvider.HTTPFailure(status: status, body: "\(type): \(message)", retryAfter: nil)
     }
 }
 
