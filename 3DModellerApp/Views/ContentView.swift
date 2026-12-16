@@ -233,7 +233,10 @@ struct InspectorView: View {
                 } else if let joint {
                     JointInspectorView(
                         joint: joint, model: model, result: jointResult, driver: driver,
-                        move: { moveJoint(joint, $0) })
+                        move: { moveJoint(joint, $0) }
+                    )
+                    // Fresh slider and value-field state per joint: a value typed for one never applies to another
+                    .id(joint.id)
                 } else {
                     let part = feature.flatMap { feature in
                         model.parts.first { $0.features.contains { $0.id == feature.id } }
