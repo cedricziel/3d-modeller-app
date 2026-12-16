@@ -10,7 +10,7 @@ struct ClaudeProviderTests {
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    @Test("Defaults to Claude Opus 5.5 with explicit effort and no disabled thinking")
+    @Test("Defaults to Claude Opus 5.5 with explicit effort, summarized thinking, caching and refusal fallbacks")
     func defaultRequestShape() async throws {
         let provider = ClaudeProvider(apiKey: "test")
         let request = try await provider.buildRequest(
@@ -21,9 +21,80 @@ struct ClaudeProviderTests {
         let body = try body(of: request)
 
         #expect(body["model"] as? String == "claude-opus-5-5")
-        #expect(body["max_tokens"] as? Int == 16000)
+        #expect(body["max_tokens"] as? Int == 64000)
         #expect((body["output_config"] as? [String: Any])?["effort"] as? String == "medium")
-        #expect(body["thinking"] == nil)
+        let thinking = try #require(body["thinking"] as? [String: Any])
+        #expect(thinking["type"] as? String == "adaptive")
+        #expect(thinking["display"] as? String == "summarized")
+        #expect((body["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral")
+        #expect(body["fallbacks"] as? String == "default")
+        #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "server-side-fallback-2026-07-01")
+        #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21")
+    }
+
+    @Test("The tool results of one round go back in a single user message")
+    func groupsToolResults() async throws {
+        let assistant = Message.assistant(
+            "",
+            toolCalls: [
+                ToolCall(id: "a", name: "t", arguments: [:], status: .completed),
+                ToolCall(id: "b", name: "t", arguments: [:], status: .completed),
+            ]
+        )
+        let request = try await ClaudeProvider(apiKey: "test").buildRequest(
+            systemPrompt: "s",
+            messages: [
+                .user("go"), assistant,
+                .toolResult(toolCallId: "a", content: "one"), .toolResult(toolCallId: "b", content: "two"),
+                .assistant("done"), .user("again"),
+            ],
+            tools: []
+        )
+        let messages = try #require(try body(of: request)["messages"] as? [[String: Any]])
+
+        #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "user", "assistant", "user"])
+        let results = try #require(messages[2]["content"] as? [[String: Any]])
+        #expect(results.map { $0["tool_use_id"] as? String } == ["a", "b"])
+    }
+
+    @Test("Blocks of a declined attempt before the last fallback block are neither run nor replayed")
+    func parseFallback() async throws {
+        let json = """
+            {
+              "stop_reason": "tool_use",
+              "content": [
+                {"type": "thinking", "thinking": "", "signature": "sig-1"},
+                {"type": "text", "text": "Part"},
+                {"type": "tool_use", "id": "x", "name": "t", "input": {}},
+                {"type": "fallback", "from": {"model": "claude-opus-5-5"}, "to": {"model": "claude-opus-5"}},
+                {"type": "thinking", "thinking": "", "signature": "sig-2"},
+                {"type": "text", "text": " rest"},
+                {"type": "tool_use", "id": "y", "name": "t", "input": {}}
+              ]
+            }
+            """
+        let response = try await ClaudeProvider(apiKey: "test").parseResponse(Data(json.utf8))
+
+        #expect(response.content == "Part rest")
+        #expect(response.toolCalls?.map(\.id) == ["y"])
+        #expect(
+            response.rawContent?.map { $0["type"]?.stringValue }
+                == ["text", "fallback", "thinking", "text", "tool_use"])
+    }
+
+    @Test("Usage reports cache reads and writes")
+    func parseCacheUsage() async throws {
+        let json = """
+            {
+              "stop_reason": "end_turn",
+              "content": [{"type": "text", "text": "ok"}],
+              "usage": {"input_tokens": 3, "output_tokens": 2, "cache_read_input_tokens": 900, "cache_creation_input_tokens": 40}
+            }
+            """
+        let usage = try #require(try await ClaudeProvider(apiKey: "test").parseResponse(Data(json.utf8)).usage)
+
+        #expect(usage.cacheReadInputTokens == 900)
+        #expect(usage.cacheCreationInputTokens == 40)
     }
 
     @Test("Response keeps every content block, including thinking signatures")
@@ -164,8 +235,10 @@ struct ClaudeProviderTests {
             ],
             tools: [])
         let messages = try #require(try body(of: request)["messages"] as? [[String: Any]])
-        let first = try #require((messages[1]["content"] as? [[String: Any]])?.first)
-        let second = try #require((messages[2]["content"] as? [[String: Any]])?.first)
+        let results = try #require(messages.last?["content"] as? [[String: Any]])
+        try #require(results.count == 2)
+        let first = results[0]
+        let second = results[1]
 
         #expect((first["content"] as? [[String: Any]])?.count == 2)
         #expect(second["content"] as? String == "Success: ok")

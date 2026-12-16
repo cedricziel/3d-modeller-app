@@ -31,12 +31,17 @@ public struct LLMResponse: Sendable {
 
     /// Token usage statistics
     public struct Usage: Sendable {
+        /// Input tokens after the last cache breakpoint, billed at the full rate
         public let inputTokens: Int
         public let outputTokens: Int
+        public let cacheReadInputTokens: Int
+        public let cacheCreationInputTokens: Int
 
-        public init(inputTokens: Int, outputTokens: Int) {
+        public init(inputTokens: Int, outputTokens: Int, cacheReadInputTokens: Int = 0, cacheCreationInputTokens: Int = 0) {
             self.inputTokens = inputTokens
             self.outputTokens = outputTokens
+            self.cacheReadInputTokens = cacheReadInputTokens
+            self.cacheCreationInputTokens = cacheCreationInputTokens
         }
     }
 

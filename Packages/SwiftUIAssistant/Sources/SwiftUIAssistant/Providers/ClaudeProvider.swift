@@ -14,13 +14,13 @@ public actor ClaudeProvider: LLMProvider {
     /// - Parameters:
     ///   - apiKey: Your Anthropic API key
     ///   - model: The Claude model to use (default: claude-opus-5-5)
-    ///   - maxTokens: Maximum tokens in the response, thinking included (default: 16000)
+    ///   - maxTokens: Maximum tokens in the response, thinking included (default: 64000)
     ///   - effort: How much the model thinks: low, medium, high, xhigh or max (default: medium)
     ///   - idleTimeout: How long the response stream may send nothing before the request fails (default: 120 s)
     public init(
         apiKey: String,
         model: String = "claude-opus-5-5",
-        maxTokens: Int = 16000,
+        maxTokens: Int = 64000,
         effort: String = "medium",
         baseURL: URL = URL(string: "https://api.anthropic.com")!,
         idleTimeout: Duration = .seconds(120),
@@ -151,14 +151,20 @@ public actor ClaudeProvider: LLMProvider {
         request.timeoutInterval = idleTimeout.seconds
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
 
         var body: [String: Any] = [
             "model": model,
             "max_tokens": maxTokens,
             "system": systemPrompt,
+            "thinking": ["type": "adaptive", "display": "summarized"],
             "output_config": ["effort": effort],
-            "messages": messages.compactMap { formatMessage($0) },
+            "messages": formatMessages(messages),
+            // One breakpoint the API moves to the end of each request, so every turn reads the last one's prefix.
+            "cache_control": ["type": "ephemeral"],
+            // A request a safety classifier declines is retried on a model the API picks for its category.
+            "fallbacks": "default",
             "stream": true,
         ]
 
@@ -168,6 +174,26 @@ public actor ClaudeProvider: LLMProvider {
 
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
+    }
+
+    /// The API expects every tool result of a round in one user message.
+    private func formatMessages(_ messages: [Message]) -> [[String: Any]] {
+        var formatted: [[String: Any]] = []
+        var previousWasToolResult = false
+        for message in messages {
+            guard let entry = formatMessage(message) else { continue }
+            let isToolResult = message.role == .toolResult
+            if isToolResult, previousWasToolResult,
+                let blocks = entry["content"] as? [[String: Any]],
+                let earlier = formatted.last?["content"] as? [[String: Any]]
+            {
+                formatted[formatted.count - 1]["content"] = earlier + blocks
+            } else {
+                formatted.append(entry)
+            }
+            previousWasToolResult = isToolResult
+        }
+        return formatted
     }
 
     private func formatMessage(_ message: Message) -> [String: Any]? {
@@ -311,8 +337,15 @@ public actor ClaudeProvider: LLMProvider {
         }
 
         // Parse content
-        guard let contentArray = json["content"] as? [[String: Any]] else {
+        guard let fullContent = json["content"] as? [[String: Any]] else {
             throw AssistantError.parsingError("Missing content in response")
+        }
+        // Before the last fallback block only the declined attempts' text continues; their other blocks
+        // must not run or be sent back.
+        let boundary = fullContent.lastIndex { $0["type"] as? String == "fallback" } ?? 0
+        let contentArray = fullContent.enumerated().compactMap { index, block -> [String: Any]? in
+            guard index < boundary else { return block }
+            return ["text", "fallback"].contains(block["type"] as? String) ? block : nil
         }
 
         var textContent: String?
@@ -355,7 +388,12 @@ public actor ClaudeProvider: LLMProvider {
             let inputTokens = usageDict["input_tokens"] as? Int,
             let outputTokens = usageDict["output_tokens"] as? Int
         {
-            usage = LLMResponse.Usage(inputTokens: inputTokens, outputTokens: outputTokens)
+            usage = LLMResponse.Usage(
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                cacheReadInputTokens: usageDict["cache_read_input_tokens"] as? Int ?? 0,
+                cacheCreationInputTokens: usageDict["cache_creation_input_tokens"] as? Int ?? 0
+            )
         }
 
         return LLMResponse(
