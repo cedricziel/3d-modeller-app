@@ -1,10 +1,12 @@
 import Foundation
+import Observation
 
 /// Manages conversation history and state
 @MainActor
-public final class ConversationManager: ObservableObject {
+@Observable
+public final class ConversationManager {
     /// All messages in the conversation
-    @Published public private(set) var messages: [Message] = []
+    public private(set) var messages: [Message] = []
 
     public init() {}
 

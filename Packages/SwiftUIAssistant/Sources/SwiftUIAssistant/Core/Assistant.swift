@@ -1,22 +1,24 @@
 import Foundation
+import Observation
 import SwiftUI
 
 /// The main assistant class that orchestrates LLM interactions and tool execution
 @MainActor
-public final class Assistant: ObservableObject {
+@Observable
+public final class Assistant {
     // MARK: - Published State
 
     /// All messages in the conversation
-    @Published public private(set) var messages: [Message] = []
+    public private(set) var messages: [Message] = []
 
     /// Whether the assistant is currently processing a request
-    @Published public private(set) var isProcessing: Bool = false
+    public private(set) var isProcessing: Bool = false
 
     /// The current error, if any
-    @Published public private(set) var currentError: AssistantError?
+    public private(set) var currentError: AssistantError?
 
     /// The reply the model is still generating, until its turn is complete
-    @Published public private(set) var streamingReply: StreamingReply?
+    public private(set) var streamingReply: StreamingReply?
 
     // MARK: - Dependencies
 

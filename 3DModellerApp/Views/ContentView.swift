@@ -6,8 +6,9 @@ import SwiftUIAssistant
 
 @MainActor
 struct ContentView: View {
-    @ObservedObject var document: CADModelDocument
-    @EnvironmentObject private var appModel: AppModel
+    let document: CADModelDocument
+    @Environment(AppModel.self) private var appModel
+    @AppStorage("llmApiKey") private var llmApiKey = ""
     @Environment(\.undoManager) private var undoManager
     @State private var session: CADSession
     @State private var driver: JointDriver
@@ -19,7 +20,7 @@ struct ContentView: View {
     @State private var isExporting = false
 
     init(document: CADModelDocument) {
-        _document = ObservedObject(wrappedValue: document)
+        self.document = document
         let session = CADSession.forApp(document: document.model)
         session.exportDirectory = CADSession.assistantExportDirectory
         _session = State(wrappedValue: session)
@@ -27,6 +28,7 @@ struct ContentView: View {
     }
 
     var body: some View {
+        @Bindable var appModel = appModel
         NavigationSplitView {
             FeatureOutlineView(
                 model: document.model,
@@ -159,10 +161,10 @@ struct ContentView: View {
     // MARK: - Assistant Setup
 
     private func setupAssistant() {
-        guard !appModel.llmApiKey.isEmpty else { return }
+        guard !llmApiKey.isEmpty else { return }
 
         assistant = Assistant(
-            provider: ClaudeProvider(apiKey: appModel.llmApiKey),
+            provider: ClaudeProvider(apiKey: llmApiKey),
             tools: CADTools.all(session: session),
             contextProvider: { [session] in session.assistantContext() },
             configuration: CADAssistantPrompt.configuration
@@ -205,9 +207,10 @@ struct InspectorView: View {
     let driver: JointDriver
     let moveJoint: (Joint, Double) -> Void
     let setAppearance: (AppearanceTarget, Appearance?) -> Void
-    @EnvironmentObject private var appModel: AppModel
+    @Environment(AppModel.self) private var appModel
 
     var body: some View {
+        @Bindable var appModel = appModel
         VStack(spacing: 0) {
             HStack {
                 Picker("Inspector", selection: $appModel.inspectorTab) {
@@ -259,7 +262,7 @@ struct InspectorView: View {
 
 @MainActor
 private struct ClearConversationButton: View {
-    @ObservedObject var assistant: Assistant
+    let assistant: Assistant
 
     var body: some View {
         Button {
@@ -298,5 +301,5 @@ private struct AssistantNotConfiguredView: View {
 
 #Preview {
     ContentView(document: CADModelDocument())
-        .environmentObject(AppModel())
+        .environment(AppModel())
 }

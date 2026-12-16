@@ -1,45 +1,58 @@
 import CADModel
+import Observation
 import SwiftUI
-import Synchronization
 import UniformTypeIdentifiers
 
 extension UTType {
     static var cadModel: UTType { UTType(exportedAs: "com.example.3dmodeller.cadmodel") }
 }
 
-/// A reference document so SwiftUI tracks unsaved changes through the window's undo manager, where `edit` records
-/// each change; a `FileDocument` binding would add an unnamed undo step of its own on every write.
-final class CADModelDocument: ReferenceFileDocument {
-    private let storage: Mutex<CADDocument>
+/// The open `.cadmodel` file. Every change goes through `edit`, which records it on the window's undo manager:
+/// SwiftUI tracks unsaved changes, and so autosave, through that undo stack.
+@MainActor
+@Observable
+final class CADModelDocument: Document {
+    private(set) var model: CADDocument
 
-    var model: CADDocument { storage.withLock { $0 } }
-
-    /// Called on every change, including undo and redo, before observers re-render.
-    @MainActor var onChange: ((CADDocument) -> Void)?
-
-    static var readableContentTypes: [UTType] { [.cadModel] }
-
-    init(model: CADDocument = CADDocument()) {
-        storage = Mutex(model)
-    }
-
-    init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
-        storage = Mutex(try CADDocument(json: data))
-    }
-
-    func snapshot(contentType: UTType) throws -> CADDocument { model }
-
-    func fileWrapper(snapshot: CADDocument, configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: try snapshot.jsonData())
-    }
+    /// Called on every change, including undo, redo and a revert from disk, before observers re-render.
+    @ObservationIgnored var onChange: ((CADDocument) -> Void)?
 
     /// The key and result of the last coalescing edit, while it is still the latest change.
-    @MainActor private var coalesced: (key: String, model: CADDocument)?
+    @ObservationIgnored private var coalesced: (key: String, model: CADDocument)?
+
+    nonisolated static var readableContentTypes: [UTType] { [.cadModel] }
+
+    init(model: CADDocument = CADDocument()) {
+        self.model = model
+    }
+
+    nonisolated static func model(from file: FileWrapper) throws -> CADDocument {
+        guard file.isRegularFile, let data = file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        return try CADDocument(json: data)
+    }
+
+    nonisolated static func fileWrapper(for model: CADDocument) throws -> FileWrapper {
+        try FileWrapper(regularFileWithContents: model.jsonData())
+    }
+
+    nonisolated func reader(configuration: sending ReadConfiguration) -> sending FileWrapperDocumentReader<CADDocument> {
+        FileWrapperDocumentReader(configuration) { try Self.model(from: $0) }
+    }
+
+    nonisolated func writer(configuration: sending WriteConfiguration) -> sending FileWrapperDocumentWriter<CADDocument> {
+        FileWrapperDocumentWriter(configuration) { snapshot, _ in try Self.fileWrapper(for: snapshot) }
+    }
+
+    func snapshot(contentType _: UTType) async throws -> sending CADDocument { model }
+
+    /// Takes the model read from disk, on opening the file or reverting it.
+    func apply(snapshot: sending CADDocument, previous _: sending CADDocument?) async throws {
+        coalesced = nil
+        set(snapshot)
+    }
 
     /// Records the change as an undo step. Edits with the same `coalescing` key that follow each other directly,
     /// such as the ticks of a colour picker drag, share one undo step.
-    @MainActor
     func edit(
         _ actionName: String, coalescing key: String? = nil, undoManager: UndoManager?,
         _ change: (inout CADDocument) -> Void
@@ -48,29 +61,32 @@ final class CADModelDocument: ReferenceFileDocument {
         change(&updated)
         guard updated != model else { return }
         if let key, let coalesced, coalesced.key == key, coalesced.model == model,
-            undoManager?.undoActionName == actionName
+           undoManager?.undoActionName == actionName
         {
-            objectWillChange.send()
-            storage.withLock { $0 = updated }
-            onChange?(updated)
+            set(updated)
         } else {
             replace(with: updated, actionName: actionName, undoManager: undoManager)
         }
         coalesced = key.map { ($0, updated) }
     }
 
-    @MainActor
+    private func set(_ new: CADDocument) {
+        guard new != model else { return }
+        model = new
+        onChange?(new)
+    }
+
     private func replace(with new: CADDocument, actionName: String, undoManager: UndoManager?) {
         let old = model
         guard new != old else { return }
-        objectWillChange.send()
-        storage.withLock { $0 = new }
-        onChange?(new)
+        set(new)
         guard let undoManager else { return }
         let opensGroup = !undoManager.isUndoing && !undoManager.isRedoing
         if opensGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { document in
-            document.replace(with: old, actionName: actionName, undoManager: undoManager)
+            MainActor.assumeIsolated {
+                document.replace(with: old, actionName: actionName, undoManager: undoManager)
+            }
         }
         undoManager.setActionName(actionName)
         if opensGroup { undoManager.endUndoGrouping() }

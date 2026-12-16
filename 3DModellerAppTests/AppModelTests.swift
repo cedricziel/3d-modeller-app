@@ -1,5 +1,6 @@
+import Observation
 import Testing
-import Combine
+
 @testable import _D_Modeller
 
 @Suite("AppModel Tests")
@@ -56,21 +57,15 @@ struct AppModelTests {
     }
 
     @Test
-    func testSelectedToolPublishesChanges() {
+    func testSelectedToolChangesNotifyObservers() {
         let appModel = AppModel()
-        var receivedValues: [AppModel.EditingTool] = []
-
-        let cancellable = appModel.$selectedTool.sink { value in
-            receivedValues.append(value)
-        }
+        nonisolated(unsafe) var notified = 0
+        withObservationTracking { _ = appModel.selectedTool } onChange: { notified += 1 }
 
         appModel.selectedTool = .move
-        appModel.selectedTool = .rotate
-        appModel.selectedTool = .scale
 
-        #expect(receivedValues == [.select, .move, .rotate, .scale])
-
-        cancellable.cancel()
+        #expect(notified == 1)
+        #expect(appModel.selectedTool == .move)
     }
 
     // MARK: - Editing Tool Tests

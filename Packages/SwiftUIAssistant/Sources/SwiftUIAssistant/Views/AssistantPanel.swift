@@ -12,7 +12,7 @@ import SwiftUI
 ///     }
 /// ```
 public struct AssistantPanel: View {
-    @ObservedObject var assistant: Assistant
+    let assistant: Assistant
     @Binding var isPresented: Bool
     let theme: any AssistantTheme
     let minWidth: CGFloat
