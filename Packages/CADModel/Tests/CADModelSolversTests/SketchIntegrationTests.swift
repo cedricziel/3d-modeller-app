@@ -2,6 +2,7 @@ import CADModel
 import CADModelKernel
 import CADModelSolvers
 import Foundation
+import simd
 import Testing
 
 /// Constraint names are handed out in order.
@@ -145,6 +146,36 @@ struct SketchIntegrationTests {
         let expected: Double = 60 * 40 * 6 - Double.pi * 2.75 * 2.75 * 6
         #expect(abs(try volume(part) - expected) < 1e-3)
         #expect(faceNames(part).contains("Cut1.side[Sketch1.circle1]"))
+    }
+
+    @Test(
+        "A sketch on a face moves and turns with its body",
+        arguments: [
+            ("placed", Placement(translation: Vector3(100, 0, 0)), nil, 0),
+            ("moved", Placement.identity, Placement(translation: Vector3(100, 0, 0)), 0),
+            ("turned", Placement.identity, Placement(rotationDegrees: 30), 30),
+        ] as [(String, Placement, Placement?, Double)])
+    func faceSketchFollowsBody(_ name: String, placement: Placement, move: Placement?, turn: Double) async throws {
+        var sketch = SketchBuilder()
+        sketch.add(SketchEntity(name: "circle1", .circle(center: SketchPoint2(30, 20), radius: 2.75)))
+        var kinds: [(String, FeatureKind)] = [
+            ("Box1", .primitive(PrimitiveFeature(.box(width: 60, depth: 40, height: 6), placement: placement)))
+        ]
+        if let move { kinds.append(("Move1", .transform(TransformFeature(body: "Body1", placement: move)))) }
+        kinds += [
+            ("Sketch1", sketch.feature(.face(body: "Body1", face: .name("Box1.top")))),
+            ("Cut1", .extrude(ExtrudeFeature(sketch: "Sketch1", extent: .throughAll, operation: .cut("Body1")))),
+        ]
+        let part = try await rebuild(kinds)
+
+        #expect(part.features.allSatisfy { $0.status == .ok }, "\(name)")
+        let expected: Double = 60 * 40 * 6 - Double.pi * 2.75 * 2.75 * 6
+        #expect(abs(try volume(part) - expected) < 1e-3, "\(name): the hole must cut the moved box")
+        let frame = try #require(part.sketches.first?.frame)
+        let angle = turn * Double.pi / 180
+        #expect(simd_distance(frame.xAxis, SIMD3(cos(angle), sin(angle), 0)) < 1e-9, "\(name)")
+        let corner: SIMD3<Double> = name == "turned" ? SIMD3(0, 0, 6) : SIMD3(100, 0, 6)
+        #expect(simd_distance(frame.origin, corner) < 1e-9, "\(name): origin at the box's own corner")
     }
 
     @Test("An open profile fails the extrude and names the free ends")
