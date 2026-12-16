@@ -31,22 +31,38 @@ enum BodyReferenceRepair {
                     notes.append("\(feature.name) now refers to \(renamed.joined(separator: ", "))")
                 }
             }
-            for index in after.instances.indices where after.instances[index].part == old.id {
-                let instance = after.instances[index]
-                guard let name = instance.body, let owner = owners[name] else { continue }
+            /// The body `user` should name now, or nil when it is unchanged or no longer exists.
+            func renamed(_ name: String?, usedBy user: String) -> String? {
+                guard let name, let owner = owners[name] else { return nil }
                 guard let newName = newNames[owner] else {
                     let creator = old.features.first { $0.id == owner }?.name ?? "?"
-                    conflicts.append("\(instance.name) uses \(name), which \(creator) creates")
-                    continue
+                    conflicts.append("\(user) uses \(name), which \(creator) creates")
+                    return nil
                 }
-                guard newName != name else { continue }
-                after.assembly?.instances[index].body = newName
-                notes.append("\(instance.name) now refers to \(newName) (was \(name))")
+                guard newName != name else { return nil }
+                notes.append("\(user) now refers to \(newName) (was \(name))")
+                return newName
+            }
+            let placed = Set(after.instances.filter { $0.part == old.id }.map(\.id))
+            for index in after.instances.indices where placed.contains(after.instances[index].id) {
+                let instance = after.instances[index]
+                if let newName = renamed(instance.body, usedBy: instance.name) {
+                    after.assembly?.instances[index].body = newName
+                }
+            }
+            for index in after.joints.indices {
+                let joint = after.joints[index]
+                if placed.contains(joint.a.instance), let newName = renamed(joint.a.body, usedBy: joint.name) {
+                    after.assembly?.joints[index].a.body = newName
+                }
+                if placed.contains(joint.b.instance), let newName = renamed(joint.b.body, usedBy: joint.name) {
+                    after.assembly?.joints[index].b.body = newName
+                }
             }
         }
         guard conflicts.isEmpty else {
             throw ToolError(
-                "Nothing changed, because bodies that other features or instances use would no longer exist: "
+                "Nothing changed, because bodies that other features, instances or joints use would no longer exist: "
                     + conflicts.joined(separator: "; ")
                     + ". Change or delete those features first, or suppress the creating feature instead.")
         }
