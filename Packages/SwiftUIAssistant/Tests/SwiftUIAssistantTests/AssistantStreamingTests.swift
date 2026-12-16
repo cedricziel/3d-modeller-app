@@ -33,6 +33,28 @@ struct AssistantStreamingTests {
         #expect(assistant.messages.last?.content == "Hello")
     }
 
+    @Test("History cannot be cleared while a reply is in progress")
+    func clearDuringReply() async throws {
+        let provider = GatedStreamingProvider(
+            [.event(.text("Hi")), .gate],
+            response: LLMResponse(content: "Hi", toolCalls: nil, stopReason: .endTurn))
+        let assistant = Assistant(provider: provider, tools: [], contextProvider: { MockContext() })
+
+        let task = Task { try await assistant.send("hello") }
+        let started = await waitUntil { assistant.isProcessing && assistant.streamingReply != nil }
+        let couldClearWhileReplying = assistant.canClearHistory
+        assistant.clearHistory()
+        let messagesAfterClear = assistant.messages.count
+        await provider.release()
+        try await task.value
+
+        #expect(started)
+        #expect(!couldClearWhileReplying)
+        #expect(messagesAfterClear == 1)
+        #expect(assistant.messages.map(\.content) == ["hello", "Hi"])
+        #expect(assistant.canClearHistory)
+    }
+
     @Test("Thinking shows until the first text arrives")
     func thinkingState() async throws {
         let provider = GatedStreamingProvider(

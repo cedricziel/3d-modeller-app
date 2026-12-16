@@ -51,7 +51,7 @@ public struct AssistantPanel: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Clear conversation")
-                .disabled(assistant.messages.isEmpty)
+                .disabled(!assistant.canClearHistory)
 
                 Button {
                     withAnimation {

@@ -49,7 +49,13 @@ struct JointMotionView: View {
                     in: range
                 ) { editing in
                     guard !editing, let value = dragged else { return }
-                    commit(value)
+                    dragged = nil
+                    // Releasing at the driven value edits nothing, so no rebuild would clear the preview
+                    if result.driven, result.value == value {
+                        driver.clear()
+                    } else {
+                        commit(value)
+                    }
                 }
                 .disabled(driver.isAnimating)
             }

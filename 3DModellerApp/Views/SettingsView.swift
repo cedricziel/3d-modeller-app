@@ -1,30 +1,12 @@
 import SwiftUI
 
-/// Settings view for API configuration
+/// Settings for the Claude assistant
 struct SettingsView: View {
-    @Environment(AppModel.self) private var appModel
     @AppStorage("llmApiKey") private var llmApiKey = ""
-    @AppStorage("llmProvider") private var llmProvider = "claude"
 
     var body: some View {
-        TabView {
-            Tab("API", systemImage: "key") { apiSettingsTab }
-            Tab("Appearance", systemImage: "paintbrush") { appearanceSettingsTab }
-        }
-        .frame(width: 450, height: 250)
-        .padding()
-    }
-
-    // MARK: - API Settings
-
-    private var apiSettingsTab: some View {
         Form {
             Section {
-                Picker("Provider", selection: $llmProvider) {
-                    Text("Claude").tag("claude")
-                    Text("OpenAI").tag("openai")
-                }
-
                 SecureField("API Key", text: $llmApiKey)
                     .textFieldStyle(.roundedBorder)
 
@@ -34,39 +16,19 @@ struct SettingsView: View {
                         .font(.caption)
                 }
             } header: {
-                Text("LLM Provider")
+                Text("Claude")
             } footer: {
-                Text("Your API key is stored securely in app preferences.")
+                Text("The key is kept in this app's preferences, unencrypted. Open windows pick up a change at once.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-    }
-
-    // MARK: - Appearance Settings
-
-    private var appearanceSettingsTab: some View {
-        @Bindable var appModel = appModel
-        return Form {
-            Section {
-                Toggle("Show Grid", isOn: .constant(true))
-                Toggle("Show Axes", isOn: .constant(true))
-            } header: {
-                Text("Viewport")
-            }
-
-            Section {
-                Toggle("Show Inspector", isOn: $appModel.showInspector)
-            } header: {
-                Text("Assistant")
-            }
-        }
-        .formStyle(.grouped)
+        .frame(width: 450)
+        .padding()
     }
 }
 
 #Preview {
     SettingsView()
-        .environment(AppModel())
 }

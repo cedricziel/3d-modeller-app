@@ -114,4 +114,16 @@ struct CADModelDocumentTests {
         #expect(document.model == loaded)
         #expect(changes == [loaded])
     }
+
+    @Test("Reverting to the file drops the undo steps made before it, so undo cannot bring them back")
+    func revertClearsUndo() async throws {
+        let undoManager = undoManager()
+        let saved = CADDocument()
+        let document = CADModelDocument(model: saved)
+        let sphere = sphere
+        document.edit("Add Ball", undoManager: undoManager) { $0.parts[0].features.append(sphere) }
+        try await document.apply(snapshot: saved, previous: saved)
+        #expect(document.model == saved)
+        #expect(!undoManager.canUndo)
+    }
 }

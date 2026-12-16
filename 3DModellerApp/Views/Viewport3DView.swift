@@ -6,6 +6,8 @@ import SwiftUI
 struct Viewport3DView: View {
     let result: RebuildResult?
     var content: ViewportContent = .parts
+    /// Each change frames the whole model again.
+    var framingRequest = 0
 
     @State private var scene = ViewportScene()
     @State private var camera = OrbitCamera()
@@ -32,6 +34,10 @@ struct Viewport3DView: View {
             show()
         }
         .onChange(of: content) {
+            hasFramedModel = false
+            show()
+        }
+        .onChange(of: framingRequest) {
             hasFramedModel = false
             show()
         }
