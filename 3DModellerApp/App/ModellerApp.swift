@@ -5,9 +5,11 @@ struct ModellerApp: App {
     @StateObject private var appModel = AppModel()
 
     var body: some Scene {
-        DocumentGroup(newDocument: { CADModelDocument() }) { configuration in
-            ContentView(document: configuration.document)
+        DocumentGroup { document in
+            ContentView(document: document)
                 .environmentObject(appModel)
+        } makeDocument: { _, _ in
+            CADModelDocument()
         }
         .defaultSize(width: 1440, height: 860)
         .commands {

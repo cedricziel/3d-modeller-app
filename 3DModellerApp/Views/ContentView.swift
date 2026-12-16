@@ -6,7 +6,7 @@ import SwiftUIAssistant
 
 @MainActor
 struct ContentView: View {
-    @ObservedObject var document: CADModelDocument
+    let document: CADModelDocument
     @EnvironmentObject private var appModel: AppModel
     @Environment(\.undoManager) private var undoManager
     @State private var session: CADSession
@@ -19,7 +19,7 @@ struct ContentView: View {
     @State private var isExporting = false
 
     init(document: CADModelDocument) {
-        _document = ObservedObject(wrappedValue: document)
+        self.document = document
         let session = CADSession.forApp(document: document.model)
         session.exportDirectory = CADSession.assistantExportDirectory
         _session = State(wrappedValue: session)

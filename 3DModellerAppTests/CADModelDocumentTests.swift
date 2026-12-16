@@ -1,6 +1,6 @@
 import CADModel
-import Combine
 import Foundation
+import Observation
 import UniformTypeIdentifiers
 import Testing
 @testable import _D_Modeller
@@ -85,11 +85,33 @@ struct CADModelDocumentTests {
     @Test("Edits notify observers")
     func publishes() {
         let document = CADModelDocument()
-        var notified = 0
-        let subscription = document.objectWillChange.sink { notified += 1 }
+        nonisolated(unsafe) var notified = 0
+        withObservationTracking { _ = document.model } onChange: { notified += 1 }
         let sphere = sphere
         document.edit("Add Ball", undoManager: nil) { $0.parts[0].features.append(sphere) }
         #expect(notified == 1)
-        subscription.cancel()
+    }
+
+    @Test("A file's contents round-trip through the snapshot written and read")
+    func fileContents() async throws {
+        let document = CADModelDocument()
+        let sphere = sphere
+        document.edit("Add Ball", undoManager: nil) { $0.parts[0].features.append(sphere) }
+        let written = try CADModelDocument.fileWrapper(for: try await document.snapshot(contentType: .cadModel))
+        let read = try CADModelDocument.model(from: written)
+        #expect(read == document.model)
+        #expect(throws: CocoaError.self) { try CADModelDocument.model(from: FileWrapper(directoryWithFileWrappers: [:])) }
+    }
+
+    @Test("Applying a snapshot from disk replaces the model and tells the session")
+    func applySnapshot() async throws {
+        let document = CADModelDocument()
+        var changes: [CADDocument] = []
+        document.onChange = { changes.append($0) }
+        var loaded = CADDocument()
+        loaded.parts[0].features.append(sphere)
+        try await document.apply(snapshot: loaded, previous: nil)
+        #expect(document.model == loaded)
+        #expect(changes == [loaded])
     }
 }
