@@ -42,7 +42,8 @@ public struct AssistantView: View {
             ChatInputView(
                 text: $inputText,
                 isProcessing: assistant.isProcessing,
-                onSend: sendMessage
+                onSend: sendMessage,
+                onStop: assistant.stop
             )
         }
         .background(theme.backgroundColor)

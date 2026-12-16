@@ -118,6 +118,14 @@ struct BenchRunnerTests {
         #expect(record.toolCalls == 3)
     }
 
+    @Test("A refused reply ends the run as failed, with the reason")
+    func refusedRun() async {
+        let refusal = LLMResponse(content: nil, toolCalls: nil, stopReason: .refusal, refusalCategory: "cyber")
+        let record = await runner([.respond(refusal)]).run(blockTask, attempt: 1)
+        #expect(record.end == .failed)
+        #expect(record.error?.contains("cyber") == true)
+    }
+
     @Test("A provider error ends the run with its message; refused tool calls are counted")
     func providerFailure() async {
         let bad = ToolCall(id: "b", name: "add_feature", arguments: ["type": "box", "width": 1])

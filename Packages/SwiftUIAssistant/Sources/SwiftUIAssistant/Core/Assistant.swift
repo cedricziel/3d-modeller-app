@@ -20,6 +20,9 @@ public final class Assistant {
     /// The reply the model is still generating, until its turn is complete
     public private(set) var streamingReply: StreamingReply?
 
+    /// The running turn, so `stop()` can cancel it
+    @ObservationIgnored private var turn: Task<Void, any Error>?
+
     // MARK: - Dependencies
 
     private let provider: any LLMProvider
@@ -68,11 +71,42 @@ public final class Assistant {
         messages.append(Message.user(message, context: context))
 
         // Process response (may involve multiple tool execution rounds)
+        let turn = Task { try await processResponse() }
+        self.turn = turn
+        defer { self.turn = nil }
         do {
-            try await processResponse()
+            try await withTaskCancellationHandler {
+                try await turn.value
+            } onCancel: {
+                turn.cancel()
+            }
+        } catch where Self.isCancellation(error) {
+            answerOpenToolCalls()
         } catch {
             currentError = error as? AssistantError ?? .unknown(error)
             throw error
+        }
+    }
+
+    /// Stops the running reply; a tool that is already running finishes first
+    public func stop() {
+        turn?.cancel()
+    }
+
+    private static func isCancellation(_ error: any Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    private static let notRun = "Not run: the user stopped the reply before this tool ran."
+
+    /// The API refuses a tool call without a result, so every call of a stopped turn gets one.
+    private func answerOpenToolCalls() {
+        guard let index = messages.lastIndex(where: { $0.role == .assistant }),
+            let calls = messages[index].toolCalls
+        else { return }
+        let answered = Set(messages[index...].compactMap(\.toolCallId))
+        for call in calls where !answered.contains(call.id) {
+            messages.append(Message.toolResult(toolCallId: call.id, content: Self.notRun))
         }
     }
 
@@ -143,11 +177,16 @@ public final class Assistant {
             // Execute tool calls if present
             if response.hasToolCalls, let toolCalls = response.toolCalls {
                 for toolCall in toolCalls {
+                    guard !Task.isCancelled else {
+                        messages.append(Message.toolResult(toolCallId: toolCall.id, content: Self.notRun))
+                        continue
+                    }
                     let result = await executeToolCall(toolCall)
                     messages.append(
                         Message.toolResult(
                             toolCallId: toolCall.id, content: result.toPromptString(), images: result.images))
                 }
+                try Task.checkCancellation()
 
                 // Continue to get LLM's response after tool execution
                 continue
