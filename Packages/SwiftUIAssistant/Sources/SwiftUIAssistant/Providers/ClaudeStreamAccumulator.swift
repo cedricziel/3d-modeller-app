@@ -96,6 +96,10 @@ struct ClaudeStreamAccumulator {
             let thinking = delta["thinking"] as? String ?? ""
             append(thinking, to: "thinking", at: index)
             return [.thinking(thinking)]
+        case "compaction_delta":
+            // The summary arrives whole in one delta.
+            blocks[index]?["content"] = delta["content"]
+            return []
         case "signature_delta":
             blocks[index]?["signature"] = delta["signature"]
             return []

@@ -28,7 +28,12 @@ struct ClaudeProviderTests {
         #expect(thinking["display"] as? String == "summarized")
         #expect((body["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral")
         #expect(body["fallbacks"] as? String == "default")
-        #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "server-side-fallback-2026-07-01")
+        #expect(
+            request.value(forHTTPHeaderField: "anthropic-beta")
+                == "server-side-fallback-2026-07-01,compact-2026-01-12")
+        let edits = try #require((body["context_management"] as? [String: Any])?["edits"] as? [[String: Any]])
+        #expect(edits.first?["type"] as? String == "compact_20260112")
+        #expect((edits.first?["instructions"] as? String)?.contains("Do not call any tools") == true)
         #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21")
     }
 
@@ -80,6 +85,24 @@ struct ClaudeProviderTests {
         #expect(
             response.rawContent?.map { $0["type"]?.stringValue }
                 == ["text", "fallback", "thinking", "text", "tool_use"])
+    }
+
+    @Test("Usage counts every iteration, compaction included")
+    func parseIterationUsage() async throws {
+        let json = """
+            {
+              "stop_reason": "end_turn",
+              "content": [{"type": "text", "text": "ok"}],
+              "usage": {"input_tokens": 23000, "output_tokens": 1000, "iterations": [
+                {"type": "compaction", "input_tokens": 180000, "output_tokens": 3500},
+                {"type": "message", "input_tokens": 23000, "output_tokens": 1000}
+              ]}
+            }
+            """
+        let usage = try #require(try await ClaudeProvider(apiKey: "test").parseResponse(Data(json.utf8)).usage)
+
+        #expect(usage.inputTokens == 203000)
+        #expect(usage.outputTokens == 4500)
     }
 
     @Test("Usage reports cache reads and writes")

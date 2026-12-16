@@ -70,6 +70,17 @@ struct ClaudeProviderStreamingTests {
         #expect(response.usage?.outputTokens == 12)
     }
 
+    @Test("A compaction block is kept whole for replay, its summary coming in one delta")
+    func compaction() async throws {
+        let run = await stream(.data(SSEFixtures.compactedText))
+        let response = try run.response
+
+        #expect(response.content == "Done.")
+        let block = try #require(response.rawContent?.first)
+        #expect(block["type"]?.stringValue == "compaction")
+        #expect(block["content"]?.stringValue == "Earlier: a 10 mm block.")
+    }
+
     @Test("Thinking is reported before the text and kept with its signature for replay")
     func thinkingThenText() async throws {
         let run = await stream(.data(SSEFixtures.thinkingThenText))

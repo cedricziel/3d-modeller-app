@@ -211,7 +211,7 @@ public actor ClaudeProvider: LLMProvider {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("server-side-fallback-2026-07-01,compact-2026-01-12", forHTTPHeaderField: "anthropic-beta")
 
         var body: [String: Any] = [
             "model": model,
@@ -224,6 +224,8 @@ public actor ClaudeProvider: LLMProvider {
             "cache_control": ["type": "ephemeral"],
             // A request a safety classifier declines is retried on a model the API picks for its category.
             "fallbacks": "default",
+            // Past 150K input tokens the API summarizes the earlier conversation into a compaction block.
+            "context_management": ["edits": [["type": "compact_20260112", "instructions": Self.compactionInstructions]]],
             "stream": true,
         ]
 
@@ -234,6 +236,11 @@ public actor ClaudeProvider: LLMProvider {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
     }
+
+    /// The compaction summary prompt; its last sentence keeps the model from calling a tool instead of summarizing.
+    static let compactionInstructions = """
+        Summarize the transcript inside <summary></summary> tags. Include relevant information in the summary such that this conversation will be continued by a new context window without needing to redo work or be reprovided with relevant constraints or context. Be sure to preserve: (1) any difficulties or problems that came up, and how they were handled or resolved; (2) any possibilities, options, or approaches that were raised, tried, or set aside, and why; (3) anything that was asked for, decided, agreed, ruled out, or established as a preference, constraint, or boundary - stated exactly; (4) exactly where things stand now - what has been covered, settled, or completed so far; (5) anything still open, unresolved, promised, or expected to happen next; (6) specific details that would be hard to reconstruct - names, numbers, dates, exact wording, links or references - kept exactly. Be complete on these even at the cost of length; keep everything else concise. Weight the two voices differently: keep what the user said, asked for, shared, or established carefully and close to their own words; your own explanations and reasoning can be condensed much further, to what they concluded or produced - as long as nothing in the six items above is dropped. Do not call any tools while writing this summary; respond with text only.
+        """
 
     /// The API expects every tool result of a round in one user message.
     private func formatMessages(_ messages: [Message]) -> [[String: Any]] {
@@ -447,9 +454,14 @@ public actor ClaudeProvider: LLMProvider {
             let inputTokens = usageDict["input_tokens"] as? Int,
             let outputTokens = usageDict["output_tokens"] as? Int
         {
+            // With compaction the top-level counts leave out the summarizing step; the iterations hold all of it.
+            let iterations = usageDict["iterations"] as? [[String: Any]] ?? []
+            func total(_ key: String, else topLevel: Int) -> Int {
+                iterations.isEmpty ? topLevel : iterations.reduce(0) { $0 + ($1[key] as? Int ?? 0) }
+            }
             usage = LLMResponse.Usage(
-                inputTokens: inputTokens,
-                outputTokens: outputTokens,
+                inputTokens: total("input_tokens", else: inputTokens),
+                outputTokens: total("output_tokens", else: outputTokens),
                 cacheReadInputTokens: usageDict["cache_read_input_tokens"] as? Int ?? 0,
                 cacheCreationInputTokens: usageDict["cache_creation_input_tokens"] as? Int ?? 0
             )
