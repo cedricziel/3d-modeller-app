@@ -80,6 +80,21 @@ struct InstanceGeometryTests {
         #expect(close(atRim.origin, SIMD3(0, 0, 10)))
     }
 
+    @Test("A cylinder's axis points the same way however the surface was built", arguments: [1.0, -1.0])
+    func cylinderAxisIgnoresConstruction(sign: Double) throws {
+        let side = FaceDescriptor(
+            names: ["Hole.side"], surface: .cylinder, centroid: SIMD3(3, 0, 5), area: 1, axisOrigin: .zero,
+            axis: SIMD3(0, 0, sign), radius: 3
+        )
+        let tilted = FaceDescriptor(
+            names: ["Hole.side"], surface: .cylinder, centroid: SIMD3(3, 0, 5), area: 1, axisOrigin: .zero,
+            axis: sign * SIMD3(-0.6, 0.8, 0), radius: 3
+        )
+
+        #expect(close(try GeometryFrame.frame(face: side, edge: nil).zAxis, SIMD3(0, 0, 1)))
+        #expect(close(try GeometryFrame.frame(face: tilted, edge: nil).zAxis, SIMD3(-0.6, 0.8, 0)))
+    }
+
     @Test("A sphere has no axis to build a frame on")
     func sphereRefused() {
         let ball = FaceDescriptor(names: ["Ball.surface"], surface: .sphere, centroid: .zero, area: 1)

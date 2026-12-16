@@ -57,8 +57,13 @@ struct AssemblyIntegrationTests {
         #expect(close(high, SIMD3(60, 40, 35)))
     }
 
-    @Test("A revolute joint on circular edges puts the pin in the hole, flush at the bottom")
-    func pinInHole() async throws {
+    @Test(
+        "A revolute joint on circular edges puts the pin in the hole, flush at the bottom, however the hole was cut",
+        arguments: [
+            Placement(translation: Vector3(20, 20, -1)),
+            Placement(translation: Vector3(20, 20, 11), rotationAxis: Vector3(1, 0, 0), rotationDegrees: 180),
+        ])
+    func pinInHole(hole: Placement) async throws {
         let plate = Part(
             name: "Plate",
             features: [
@@ -67,7 +72,7 @@ struct AssemblyIntegrationTests {
                     name: "Hole",
                     kind: .primitive(
                         PrimitiveFeature(
-                            .cylinder(radius: 5.5, height: 12), placement: Placement(translation: Vector3(20, 20, -1)),
+                            .cylinder(radius: 5.5, height: 12), placement: hole,
                             operation: .cut("Body1")))),
             ])
         let pin = Part(
