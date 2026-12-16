@@ -8,7 +8,15 @@ import Testing
 struct CADSkillsTests {
     @Test("The bundled skills load")
     func bundled() {
-        #expect(CADSkills.library.skills.map(\.name) == ["assemblies", "joints", "sketches"])
+        #expect(CADSkills.library.skills.map(\.name) == ["assemblies", "batch", "joints", "sketches"])
+    }
+
+    @Test("The batch skill teaches atomic, ordered writes and what cannot be batched")
+    func batch() throws {
+        let body = try #require(CADSkills.library.skill(named: "batch")).body
+        #expect(body.hasPrefix("## Batching edits\n"))
+        #expect(body.contains("one undo step"))
+        #expect(body.contains("nothing is changed"))
     }
 
     @Test("The sketches skill teaches fully constraining, tangentAt joints and sketch face names")
