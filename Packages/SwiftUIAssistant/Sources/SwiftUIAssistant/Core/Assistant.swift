@@ -71,8 +71,15 @@ public final class Assistant {
         try await processResponse()
     }
 
-    /// Clear the conversation history
+    /// Whether there is a conversation to clear and no reply is still being added to it
+    public var canClearHistory: Bool {
+        !messages.isEmpty && !isProcessing
+    }
+
+    /// Clear the conversation history; does nothing while a reply is in progress
     public func clearHistory() {
+        // A running turn would keep appending to the cleared history, sending tool results without their tool use
+        guard !isProcessing else { return }
         messages.removeAll()
         conversationSystemPrompt = nil
         currentError = nil
