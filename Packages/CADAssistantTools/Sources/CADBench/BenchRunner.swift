@@ -137,7 +137,11 @@ public struct BenchRunner<Kernel: GeometryKernel> {
         case .failed(let message):
             return (.failed, message)
         case .finished:
-            return assistant.messages.last?.role == .toolResult ? (.maxToolRounds, nil) : (.completed, nil)
+            switch assistant.currentError {
+            case .toolRoundLimitReached?: return (.maxToolRounds, nil)
+            case let error?: return (.failed, error.errorDescription)
+            case nil: return (.completed, nil)
+            }
         }
     }
 }

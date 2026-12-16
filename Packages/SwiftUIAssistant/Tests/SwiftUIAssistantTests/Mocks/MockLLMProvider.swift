@@ -25,6 +25,11 @@ actor MockLLMProvider: LLMProvider {
         queuedResponses.append(response)
     }
 
+    /// Make every later call throw `error`
+    func setError(_ error: any Error) {
+        shouldThrowError = error
+    }
+
     /// Queue a simple text response
     func queueTextResponse(_ text: String) {
         queuedResponses.append(

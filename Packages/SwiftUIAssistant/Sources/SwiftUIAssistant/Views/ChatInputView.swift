@@ -6,6 +6,7 @@ public struct ChatInputView: View {
     let isProcessing: Bool
     let placeholder: String
     let onSend: () -> Void
+    let onStop: (() -> Void)?
 
     @FocusState private var isFocused: Bool
 
@@ -13,12 +14,14 @@ public struct ChatInputView: View {
         text: Binding<String>,
         isProcessing: Bool = false,
         placeholder: String = "Type a message...",
-        onSend: @escaping () -> Void
+        onSend: @escaping () -> Void,
+        onStop: (() -> Void)? = nil
     ) {
         self._text = text
         self.isProcessing = isProcessing
         self.placeholder = placeholder
         self.onSend = onSend
+        self.onStop = onStop
     }
 
     public var body: some View {
@@ -34,14 +37,23 @@ public struct ChatInputView: View {
                 }
                 .disabled(isProcessing)
 
-            Button(action: sendMessage) {
-                Image(systemName: isProcessing ? "stop.circle.fill" : "arrow.up.circle.fill")
+            if isProcessing, let onStop {
+                Button("Stop", systemImage: "stop.circle.fill", action: onStop)
+                    .labelStyle(.iconOnly)
+                    .font(.title2)
+                    .foregroundStyle(Color.accentColor)
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .help("Stop the reply (Esc)")
+            } else {
+                Button("Send", systemImage: "arrow.up.circle.fill", action: sendMessage)
+                    .labelStyle(.iconOnly)
                     .font(.title2)
                     .foregroundStyle(canSend ? Color.accentColor : Color.secondary)
+                    .buttonStyle(.plain)
+                    .disabled(!canSend)
+                    .keyboardShortcut(.return, modifiers: .command)
             }
-            .buttonStyle(.plain)
-            .disabled(!canSend)
-            .keyboardShortcut(.return, modifiers: .command)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

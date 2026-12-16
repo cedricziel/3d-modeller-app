@@ -17,6 +17,9 @@ public struct LLMResponse: Sendable {
     /// Provider-native content blocks, kept so they can be sent back unchanged
     public let rawContent: [JSONValue]?
 
+    /// Why the model declined, when `stopReason` is `.refusal` and the provider says
+    public let refusalCategory: String?
+
     /// Reason the LLM stopped generating
     public enum StopReason: String, Sendable {
         case endTurn = "end_turn"
@@ -28,12 +31,17 @@ public struct LLMResponse: Sendable {
 
     /// Token usage statistics
     public struct Usage: Sendable {
+        /// Input tokens after the last cache breakpoint, billed at the full rate
         public let inputTokens: Int
         public let outputTokens: Int
+        public let cacheReadInputTokens: Int
+        public let cacheCreationInputTokens: Int
 
-        public init(inputTokens: Int, outputTokens: Int) {
+        public init(inputTokens: Int, outputTokens: Int, cacheReadInputTokens: Int = 0, cacheCreationInputTokens: Int = 0) {
             self.inputTokens = inputTokens
             self.outputTokens = outputTokens
+            self.cacheReadInputTokens = cacheReadInputTokens
+            self.cacheCreationInputTokens = cacheCreationInputTokens
         }
     }
 
@@ -42,13 +50,15 @@ public struct LLMResponse: Sendable {
         toolCalls: [ToolCall]?,
         stopReason: StopReason,
         usage: Usage? = nil,
-        rawContent: [JSONValue]? = nil
+        rawContent: [JSONValue]? = nil,
+        refusalCategory: String? = nil
     ) {
         self.content = content
         self.toolCalls = toolCalls
         self.stopReason = stopReason
         self.usage = usage
         self.rawContent = rawContent
+        self.refusalCategory = refusalCategory
     }
 
     /// Whether this response contains tool calls that need execution

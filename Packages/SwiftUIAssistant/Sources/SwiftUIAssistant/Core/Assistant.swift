@@ -20,6 +20,9 @@ public final class Assistant {
     /// The reply the model is still generating, until its turn is complete
     public private(set) var streamingReply: StreamingReply?
 
+    /// The running turn, so `stop()` can cancel it
+    @ObservationIgnored private var turn: Task<Void, any Error>?
+
     // MARK: - Dependencies
 
     private let provider: any LLMProvider
@@ -68,7 +71,43 @@ public final class Assistant {
         messages.append(Message.user(message, context: context))
 
         // Process response (may involve multiple tool execution rounds)
-        try await processResponse()
+        let turn = Task { try await processResponse() }
+        self.turn = turn
+        defer { self.turn = nil }
+        do {
+            try await withTaskCancellationHandler {
+                try await turn.value
+            } onCancel: {
+                turn.cancel()
+            }
+        } catch where Self.isCancellation(error) {
+            answerOpenToolCalls()
+        } catch {
+            currentError = error as? AssistantError ?? .unknown(error)
+            throw error
+        }
+    }
+
+    /// Stops the running reply; a tool that is already running finishes first
+    public func stop() {
+        turn?.cancel()
+    }
+
+    private static func isCancellation(_ error: any Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    private static let notRun = "Not run: the user stopped the reply before this tool ran."
+
+    /// The API refuses a tool call without a result, so every call of a stopped turn gets one.
+    private func answerOpenToolCalls() {
+        guard let index = messages.lastIndex(where: { $0.role == .assistant }),
+            let calls = messages[index].toolCalls
+        else { return }
+        let answered = Set(messages[index...].compactMap(\.toolCallId))
+        for call in calls where !answered.contains(call.id) {
+            messages.append(Message.toolResult(toolCallId: call.id, content: Self.notRun))
+        }
     }
 
     /// Whether there is a conversation to clear and no reply is still being added to it
@@ -82,6 +121,11 @@ public final class Assistant {
         guard !isProcessing else { return }
         messages.removeAll()
         conversationSystemPrompt = nil
+        currentError = nil
+    }
+
+    /// Hides the current error once the user has seen it
+    public func dismissError() {
         currentError = nil
     }
 
@@ -115,6 +159,12 @@ public final class Assistant {
             }
             streamingReply = nil
 
+            // The partial reply of a declined turn is not part of the conversation.
+            if response.stopReason == .refusal {
+                currentError = .refused(category: response.refusalCategory)
+                return
+            }
+
             // Add assistant message if there's content
             if let content = response.content {
                 messages.append(
@@ -127,25 +177,35 @@ public final class Assistant {
             // Execute tool calls if present
             if response.hasToolCalls, let toolCalls = response.toolCalls {
                 for toolCall in toolCalls {
+                    guard !Task.isCancelled else {
+                        messages.append(Message.toolResult(toolCallId: toolCall.id, content: Self.notRun))
+                        continue
+                    }
                     let result = await executeToolCall(toolCall)
                     messages.append(
                         Message.toolResult(
                             toolCallId: toolCall.id, content: result.toPromptString(), images: result.images))
                 }
+                try Task.checkCancellation()
 
                 // Continue to get LLM's response after tool execution
                 continue
             }
 
-            // No more tool calls, we're done
-            break
+            if response.stopReason == .maxTokens {
+                currentError = .outputLimitReached
+            }
+            return
         }
+        currentError = .toolRoundLimitReached(configuration.maxToolExecutionRounds)
     }
 
     private func apply(_ event: LLMStreamEvent) {
         guard var reply = streamingReply else { return }
         switch event {
-        case .thinking:
+        case .thinking(let summary):
+            // A block starts with empty text, then its summary arrives in pieces.
+            reply.thinking = summary.isEmpty ? "" : reply.thinking + summary
             reply.isThinking = true
         case .text(let text):
             reply.text += text
@@ -180,9 +240,12 @@ public struct StreamingReply: Equatable, Sendable {
     public var text: String
     /// Whether the model is thinking rather than writing
     public var isThinking: Bool
+    /// The summary of the current thinking block, as far as it has arrived
+    public var thinking: String
 
-    public init(text: String = "", isThinking: Bool = false) {
+    public init(text: String = "", isThinking: Bool = false, thinking: String = "") {
         self.text = text
         self.isThinking = isThinking
+        self.thinking = thinking
     }
 }

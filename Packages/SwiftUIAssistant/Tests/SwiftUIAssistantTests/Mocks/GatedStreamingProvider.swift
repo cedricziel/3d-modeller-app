@@ -51,6 +51,8 @@ actor GatedStreamingProvider: LLMProvider {
                 } else {
                     await withCheckedContinuation { waiting = $0 }
                 }
+                // A real stream ends with an error once its task is cancelled.
+                try Task.checkCancellation()
             }
         }
         if let failure { throw failure }

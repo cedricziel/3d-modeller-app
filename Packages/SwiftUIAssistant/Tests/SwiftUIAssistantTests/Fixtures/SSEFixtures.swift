@@ -30,6 +30,29 @@ enum SSEFixtures {
         """
     }
 
+    static let compactedText =
+        messageStart + """
+            event: content_block_start
+            data: {"type":"content_block_start","index":0,"content_block":{"type":"compaction","content":null}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"compaction_delta","content":"Earlier: a 10 mm block."}}
+
+            event: content_block_stop
+            data: {"type":"content_block_stop","index":0}
+
+            event: content_block_start
+            data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Done."}}
+
+            event: content_block_stop
+            data: {"type":"content_block_stop","index":1}
+
+
+            """ + messageDelta(stopReason: "end_turn", outputTokens: 3) + messageStop
+
     static let textOnly =
         messageStart + """
             event: content_block_start

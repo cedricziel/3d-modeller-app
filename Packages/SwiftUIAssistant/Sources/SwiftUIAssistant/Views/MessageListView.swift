@@ -51,7 +51,7 @@ public struct MessageListView: View {
                         TypingIndicatorView(theme: theme)
                             .id("activity-indicator")
                     case .thinking:
-                        ThinkingIndicatorView(theme: theme)
+                        ThinkingIndicatorView(theme: theme, summary: streamingReply?.thinking ?? "")
                             .id("activity-indicator")
                     }
                 }
@@ -137,18 +137,28 @@ public struct TypingIndicatorView: View {
 
 public struct ThinkingIndicatorView: View {
     let theme: any AssistantTheme
+    let summary: String
 
-    public init(theme: any AssistantTheme = DefaultAssistantTheme()) {
+    public init(theme: any AssistantTheme = DefaultAssistantTheme(), summary: String = "") {
         self.theme = theme
+        self.summary = summary
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             ProgressView()
                 .controlSize(.small)
-            Text("Thinking…")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Thinking…")
+                    .font(.callout)
+                if !summary.isEmpty {
+                    Text(summary)
+                        .font(.caption)
+                        .lineLimit(3, reservesSpace: false)
+                        .truncationMode(.head)
+                }
+            }
+            .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
