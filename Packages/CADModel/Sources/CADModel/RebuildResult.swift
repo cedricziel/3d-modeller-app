@@ -25,6 +25,7 @@ public enum FeatureError: Error, Sendable, Equatable, CustomStringConvertible {
     case reference(String)
     case sketch(String)
     case extent(String)
+    case pattern(String)
     case kernel(String)
 
     public var description: String {
@@ -37,6 +38,7 @@ public enum FeatureError: Error, Sendable, Equatable, CustomStringConvertible {
         case .reference(let detail): detail
         case .sketch(let detail): detail
         case .extent(let detail): detail
+        case .pattern(let detail): detail
         case .kernel(let detail): detail
         }
     }

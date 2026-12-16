@@ -32,6 +32,8 @@ public enum FeatureKind: Sendable, Hashable {
     case sketch(SketchFeature)
     case extrude(ExtrudeFeature)
     case revolve(RevolveFeature)
+    case pattern(PatternFeature)
+    case mirror(MirrorFeature)
 }
 
 public struct PrimitiveFeature: Sendable, Hashable {
@@ -73,6 +75,38 @@ public struct TransformFeature: Sendable, Hashable {
     public init(body: String, placement: Placement) {
         self.body = body
         self.placement = placement
+    }
+}
+
+/// Joins copies of a body to it, `count` in all with the original.
+public struct PatternFeature: Sendable, Hashable {
+    public var body: String
+    public var layout: PatternLayout
+    public var count: Scalar
+
+    public init(body: String, layout: PatternLayout, count: Scalar) {
+        self.body = body
+        self.layout = layout
+        self.count = count
+    }
+}
+
+public enum PatternLayout: Sendable, Hashable {
+    /// Each copy steps `spacing` mm further along `direction`.
+    case linear(direction: Vector3, spacing: Scalar)
+    /// The copies turn about the axis through `origin` along `axis`, counter-clockwise, over `angle` degrees: 360
+    /// spreads them evenly around, a smaller angle puts the last copy at that angle.
+    case circular(origin: Vector3, axis: Vector3, angle: Scalar)
+}
+
+/// Joins a body's mirror image across a plane to it.
+public struct MirrorFeature: Sendable, Hashable {
+    public var body: String
+    public var plane: SketchPlane
+
+    public init(body: String, plane: SketchPlane) {
+        self.body = body
+        self.plane = plane
     }
 }
 
@@ -151,7 +185,7 @@ extension FeatureKind {
         case .primitive(let primitive): primitive.operation
         case .extrude(let extrude): extrude.operation
         case .revolve(let revolve): revolve.operation
-        case .boolean, .transform, .fillet, .chamfer, .shell, .sketch: nil
+        case .boolean, .transform, .fillet, .chamfer, .shell, .sketch, .pattern, .mirror: nil
         }
     }
 
@@ -173,6 +207,8 @@ extension FeatureKind {
         case .fillet(let fillet): fillet.body
         case .chamfer(let chamfer): chamfer.body
         case .shell(let shell): shell.body
+        case .pattern(let pattern): pattern.body
+        case .mirror(let mirror): mirror.body
         }
     }
 
@@ -184,11 +220,13 @@ extension FeatureKind {
         case .shell(let shell): shell.faces
         case .sketch(let sketch):
             if case .face(_, let face, _) = sketch.plane { [face] } else { [] }
+        case .mirror(let mirror):
+            if case .face(_, let face, _) = mirror.plane { [face] } else { [] }
         case .extrude(let extrude):
             if case .upToFace(_, let face) = extrude.extent { [face] } else { [] }
         case .revolve(let revolve):
             if case .edge(_, let edge) = revolve.axis { [edge] } else { [] }
-        case .primitive, .boolean, .transform: []
+        case .primitive, .boolean, .transform, .pattern: []
         }
     }
 
@@ -212,6 +250,11 @@ extension FeatureKind {
                 sketch.plane = .face(body: body, face: face.renamingFeature(old, to: new), offset: offset)
             }
             self = .sketch(sketch)
+        case .mirror(var mirror):
+            if case .face(let body, let face, let offset) = mirror.plane {
+                mirror.plane = .face(body: body, face: face.renamingFeature(old, to: new), offset: offset)
+            }
+            self = .mirror(mirror)
         case .extrude(var extrude):
             if extrude.sketch == old { extrude.sketch = new }
             if case .upToFace(let body, let face) = extrude.extent {
@@ -224,7 +267,7 @@ extension FeatureKind {
                 revolve.axis = .edge(body: body, edge: edge.renamingFeature(old, to: new))
             }
             self = .revolve(revolve)
-        case .primitive, .boolean, .transform:
+        case .primitive, .boolean, .transform, .pattern:
             break
         }
     }

@@ -2,23 +2,27 @@ import Foundation
 import simd
 
 extension PartBuilder {
-    mutating func buildSketch(_ sketch: SketchFeature, feature: Feature) throws(Stop) {
-        let offset = try value(sketch.plane.offset, "plane.offset")
-        let frame: SketchFrame
-        switch sketch.plane {
+    /// The frame of a base plane, or of a planar face laid out in its body's own frame.
+    func frame(of plane: SketchPlane, role: String) throws(Stop) -> SketchFrame {
+        let offset = try value(plane.offset, "plane.offset")
+        switch plane {
         case .base(let base, _):
-            frame = .base(base, offset: offset)
+            return .base(base, offset: offset)
         case .face(let bodyName, let reference, _):
             let body = try body(named: bodyName)
             let topology = try kernelCall { try kernel.topology(of: body) }
-            let face = try single(reference, .faces, in: topology, role: "the sketch plane")
+            let face = try single(reference, .faces, in: topology, role: role)
             let bodyFrame = frames[bodyName] ?? .identity
             let local = topology.transformed(by: bodyFrame.inverse).faces[face]
             guard let planar = SketchFrame.face(local, offset: offset) else {
-                throw .failed(.sketch("the sketch plane must be a planar face; \(reference) is not planar"))
+                throw .failed(.reference("\(role) must be a planar face; \(reference) is not planar"))
             }
-            frame = planar.transformed(by: bodyFrame)
+            return planar.transformed(by: bodyFrame)
         }
+    }
+
+    mutating func buildSketch(_ sketch: SketchFeature, feature: Feature) throws(Stop) {
+        let frame = try frame(of: sketch.plane, role: "the sketch plane")
         let system: SolverSketch
         do throws(FeatureError) {
             system = try SketchCompiler.compile(sketch, parameters: parameters)

@@ -60,6 +60,16 @@ public struct OCCTGeometryKernel: GeometryKernel {
         try Kernel.transform(body, by: CADKernel.Placement(placement))
     }
 
+    public func pattern(_ body: Solid, copies: [ResolvedPlacement], feature: String) throws -> Solid {
+        try Kernel.pattern(body, copies: copies.map(CADKernel.Placement.init), feature: feature)
+    }
+
+    public func mirror(_ body: Solid, planeOrigin: SIMD3<Double>, normal: SIMD3<Double>, feature: String) throws
+        -> Solid
+    {
+        try Kernel.mirror(body, planeOrigin: planeOrigin, normal: normal, feature: feature)
+    }
+
     public func fillet(_ body: Solid, edges: [Int], radius: Double, feature: String) throws -> Solid {
         try Kernel.fillet(body, edges: edges, radius: radius, feature: feature)
     }

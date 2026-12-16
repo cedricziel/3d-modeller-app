@@ -3,10 +3,14 @@ extension FeatureKind: Codable {
         case type, width, depth, height, radius, bottomRadius, topRadius, majorRadius, minorRadius
         case placement, operation, target, tools, body, edges, faces, distance, thickness
         case plane, entities, constraints, sketch, regions, extent, reversed, axis, angle
+        case count, layout, direction, spacing, origin
     }
+
+    private enum LayoutName: String, Codable { case linear, circular }
 
     private enum KindName: String, Codable {
         case box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, sketch, extrude, revolve
+        case pattern, mirror
     }
 
     public init(from decoder: any Decoder) throws {
@@ -48,6 +52,29 @@ extension FeatureKind: Codable {
                     body: try container.decode(String.self, forKey: .body),
                     faces: try container.decode([GeometryReference].self, forKey: .faces),
                     thickness: try scalar(.thickness)))
+            return
+        case .pattern:
+            let layout: PatternLayout =
+                switch try container.decode(LayoutName.self, forKey: .layout) {
+                case .linear:
+                    .linear(
+                        direction: try container.decode(Vector3.self, forKey: .direction),
+                        spacing: try scalar(.spacing))
+                case .circular:
+                    .circular(
+                        origin: try container.decodeIfPresent(Vector3.self, forKey: .origin) ?? Vector3(),
+                        axis: try container.decode(Vector3.self, forKey: .axis),
+                        angle: try container.decodeIfPresent(Scalar.self, forKey: .angle) ?? 360)
+                }
+            self = .pattern(
+                PatternFeature(
+                    body: try container.decode(String.self, forKey: .body), layout: layout, count: try scalar(.count)))
+            return
+        case .mirror:
+            self = .mirror(
+                MirrorFeature(
+                    body: try container.decode(String.self, forKey: .body),
+                    plane: try container.decode(SketchPlane.self, forKey: .plane)))
             return
         case .sketch:
             self = .sketch(try SketchFeature(from: decoder))
@@ -117,6 +144,25 @@ extension FeatureKind: Codable {
             try container.encode(shell.body, forKey: .body)
             try container.encode(shell.faces, forKey: .faces)
             try container.encode(shell.thickness, forKey: .thickness)
+        case .pattern(let pattern):
+            try container.encode(KindName.pattern, forKey: .type)
+            try container.encode(pattern.body, forKey: .body)
+            try container.encode(pattern.count, forKey: .count)
+            switch pattern.layout {
+            case .linear(let direction, let spacing):
+                try container.encode(LayoutName.linear, forKey: .layout)
+                try container.encode(direction, forKey: .direction)
+                try container.encode(spacing, forKey: .spacing)
+            case .circular(let origin, let axis, let angle):
+                try container.encode(LayoutName.circular, forKey: .layout)
+                try container.encode(origin, forKey: .origin)
+                try container.encode(axis, forKey: .axis)
+                try container.encode(angle, forKey: .angle)
+            }
+        case .mirror(let mirror):
+            try container.encode(KindName.mirror, forKey: .type)
+            try container.encode(mirror.body, forKey: .body)
+            try container.encode(mirror.plane, forKey: .plane)
         case .sketch(let sketch):
             try container.encode(KindName.sketch, forKey: .type)
             try sketch.encode(to: encoder)

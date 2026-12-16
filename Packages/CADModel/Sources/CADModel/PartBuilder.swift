@@ -158,6 +158,19 @@ struct PartBuilder<Kernel: GeometryKernel> {
                 try kernelCall {
                     try kernel.shell(original, faces: faces, thickness: thickness, feature: feature.name)
                 }, as: shell.body)
+        case .pattern(let pattern):
+            let original = try body(named: pattern.body)
+            let copies = try copies(of: pattern)
+            store(
+                try kernelCall { try kernel.pattern(original, copies: copies, feature: feature.name) },
+                as: pattern.body)
+        case .mirror(let mirror):
+            let original = try body(named: mirror.body)
+            let plane = try frame(of: mirror.plane, role: "the mirror plane")
+            store(
+                try kernelCall {
+                    try kernel.mirror(original, planeOrigin: plane.origin, normal: plane.normal, feature: feature.name)
+                }, as: mirror.body)
         case .sketch(let sketch):
             try buildSketch(sketch, feature: feature)
         case .extrude(let extrude):
@@ -248,7 +261,7 @@ struct PartBuilder<Kernel: GeometryKernel> {
         )
     }
 
-    private func vector(_ vector: Vector3, _ field: String) throws(Stop) -> SIMD3<Double> {
+    func vector(_ vector: Vector3, _ field: String) throws(Stop) -> SIMD3<Double> {
         SIMD3(try value(vector.x, "\(field).x"), try value(vector.y, "\(field).y"), try value(vector.z, "\(field).z"))
     }
 

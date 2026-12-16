@@ -15,6 +15,11 @@ public protocol GeometryKernel: Sendable {
     func torus(majorRadius: Double, minorRadius: Double, placement: ResolvedPlacement, feature: String) throws -> Body
     func boolean(_ operation: BooleanOperation, _ target: Body, _ tool: Body, feature: String) throws -> Body
     func transform(_ body: Body, by placement: ResolvedPlacement) throws -> Body
+    /// Joins a copy of the body at each placement to it; the faces of the copy at `copies[i]` are named
+    /// `<feature>.copy<i + 2>[<name>]`.
+    func pattern(_ body: Body, copies: [ResolvedPlacement], feature: String) throws -> Body
+    /// Joins the body's mirror image across the plane to it; the image's faces are named `<feature>.image[<name>]`.
+    func mirror(_ body: Body, planeOrigin: SIMD3<Double>, normal: SIMD3<Double>, feature: String) throws -> Body
     /// `edges` and `faces` index into `topology(of: body)`.
     func fillet(_ body: Body, edges: [Int], radius: Double, feature: String) throws -> Body
     func chamfer(_ body: Body, edges: [Int], distance: Double, feature: String) throws -> Body
