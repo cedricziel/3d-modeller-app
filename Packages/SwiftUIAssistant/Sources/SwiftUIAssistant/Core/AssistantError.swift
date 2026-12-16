@@ -32,6 +32,15 @@ public enum AssistantError: Error, LocalizedError, Sendable {
     /// Unknown error
     case unknown(Error)
 
+    /// The model declined the request; `category` is the API's reason, when it gives one
+    case refused(category: String?)
+
+    /// The reply reached the output token limit and was cut short
+    case outputLimitReached
+
+    /// The reply still wanted tools after this many rounds, so the turn stopped
+    case toolRoundLimitReached(Int)
+
     public var errorDescription: String? {
         switch self {
         case .providerError(let message):
@@ -57,6 +66,13 @@ public enum AssistantError: Error, LocalizedError, Sendable {
             return "Configuration error: \(message)"
         case .unknown(let error):
             return "Unknown error: \(error.localizedDescription)"
+        case .refused(let category):
+            let reason = category.map { " (\($0))" } ?? ""
+            return "Claude declined this request\(reason). Rephrase it, or ask for something else."
+        case .outputLimitReached:
+            return "The reply reached its length limit and was cut short. Ask Claude to continue."
+        case .toolRoundLimitReached(let rounds):
+            return "Stopped after \(rounds) rounds of tool calls. Ask Claude to continue."
         }
     }
 }

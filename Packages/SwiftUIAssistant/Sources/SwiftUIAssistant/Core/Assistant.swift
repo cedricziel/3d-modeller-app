@@ -68,7 +68,12 @@ public final class Assistant {
         messages.append(Message.user(message, context: context))
 
         // Process response (may involve multiple tool execution rounds)
-        try await processResponse()
+        do {
+            try await processResponse()
+        } catch {
+            currentError = error as? AssistantError ?? .unknown(error)
+            throw error
+        }
     }
 
     /// Whether there is a conversation to clear and no reply is still being added to it
@@ -115,6 +120,12 @@ public final class Assistant {
             }
             streamingReply = nil
 
+            // The partial reply of a declined turn is not part of the conversation.
+            if response.stopReason == .refusal {
+                currentError = .refused(category: response.refusalCategory)
+                return
+            }
+
             // Add assistant message if there's content
             if let content = response.content {
                 messages.append(
@@ -137,9 +148,12 @@ public final class Assistant {
                 continue
             }
 
-            // No more tool calls, we're done
-            break
+            if response.stopReason == .maxTokens {
+                currentError = .outputLimitReached
+            }
+            return
         }
+        currentError = .toolRoundLimitReached(configuration.maxToolExecutionRounds)
     }
 
     private func apply(_ event: LLMStreamEvent) {

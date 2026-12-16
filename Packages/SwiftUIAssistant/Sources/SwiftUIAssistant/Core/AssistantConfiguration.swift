@@ -21,7 +21,7 @@ public struct AssistantConfiguration: Sendable {
 
     public init(
         systemPromptTemplate: String = Self.defaultSystemPrompt,
-        maxToolExecutionRounds: Int = 10,
+        maxToolExecutionRounds: Int = 200,
         includeTimestamps: Bool = true,
         attachesContextToMessages: Bool = false
     ) {

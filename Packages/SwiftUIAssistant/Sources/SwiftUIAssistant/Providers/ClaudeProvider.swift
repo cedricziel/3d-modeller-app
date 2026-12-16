@@ -363,7 +363,8 @@ public actor ClaudeProvider: LLMProvider {
             toolCalls: toolCalls.isEmpty ? nil : toolCalls,
             stopReason: stopReason,
             usage: usage,
-            rawContent: contentArray.compactMap { JSONValue($0) }
+            rawContent: contentArray.compactMap { JSONValue($0) },
+            refusalCategory: (json["stop_details"] as? [String: Any])?["category"] as? String
         )
     }
 }

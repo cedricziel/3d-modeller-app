@@ -76,6 +76,6 @@ public enum CADAssistantPrompt {
         """
 
     public static let configuration = AssistantConfiguration(
-        systemPromptTemplate: system, maxToolExecutionRounds: 30, attachesContextToMessages: true
+        systemPromptTemplate: system, maxToolExecutionRounds: 200, attachesContextToMessages: true
     )
 }

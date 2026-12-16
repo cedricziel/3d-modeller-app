@@ -51,6 +51,21 @@ struct ClaudeProviderTests {
         #expect(response.usage?.outputTokens == 5)
     }
 
+    @Test("A refusal keeps its category from stop_details")
+    func parseRefusalCategory() async throws {
+        let json = """
+            {
+              "stop_reason": "refusal",
+              "stop_details": {"type": "refusal", "category": "cyber"},
+              "content": [{"type": "text", "text": "Partial"}]
+            }
+            """
+        let response = try await ClaudeProvider(apiKey: "test").parseResponse(Data(json.utf8))
+
+        #expect(response.stopReason == .refusal)
+        #expect(response.refusalCategory == "cyber")
+    }
+
     @Test("Assistant turns with raw content are replayed unchanged")
     func replaysRawContent() async throws {
         let raw: [JSONValue] = [
