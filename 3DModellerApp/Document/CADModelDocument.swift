@@ -20,6 +20,9 @@ final class CADModelDocument: Document {
     /// The key and result of the last coalescing edit, while it is still the latest change.
     @ObservationIgnored private var coalesced: (key: String, model: CADDocument)?
 
+    /// The undo manager the last edit registered with.
+    @ObservationIgnored private weak var undoManager: UndoManager?
+
     nonisolated static var readableContentTypes: [UTType] { [.cadModel] }
 
     init(model: CADDocument = CADDocument()) {
@@ -46,8 +49,10 @@ final class CADModelDocument: Document {
     func snapshot(contentType _: UTType) async throws -> sending CADDocument { model }
 
     /// Takes the model read from disk, on opening the file or reverting it.
-    func apply(snapshot: sending CADDocument, previous _: sending CADDocument?) async throws {
+    func apply(snapshot: sending CADDocument, previous: sending CADDocument?) async throws {
         coalesced = nil
+        // After a revert, undoing an edit made before it would bring back what the revert discarded
+        if previous != nil { undoManager?.removeAllActions(withTarget: self) }
         set(snapshot)
     }
 
@@ -81,6 +86,7 @@ final class CADModelDocument: Document {
         guard new != old else { return }
         set(new)
         guard let undoManager else { return }
+        self.undoManager = undoManager
         let opensGroup = !undoManager.isUndoing && !undoManager.isRedoing
         if opensGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { document in
