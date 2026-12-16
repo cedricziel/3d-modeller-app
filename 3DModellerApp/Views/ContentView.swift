@@ -7,8 +7,10 @@ import SwiftUIAssistant
 @MainActor
 struct ContentView: View {
     let document: CADModelDocument
-    @Environment(AppModel.self) private var appModel
     @AppStorage("llmApiKey") private var llmApiKey = ""
+    @SceneStorage("inspectorShown") private var inspectorShown = true
+    @SceneStorage("inspectorTab") private var inspectorTab = InspectorTab.assistant
+    @State private var framingRequest = 0
     @Environment(\.undoManager) private var undoManager
     @State private var session: CADSession
     @State private var driver: JointDriver
@@ -28,7 +30,6 @@ struct ContentView: View {
     }
 
     var body: some View {
-        @Bindable var appModel = appModel
         NavigationSplitView {
             FeatureOutlineView(
                 model: document.model,
@@ -39,7 +40,8 @@ struct ContentView: View {
             )
             .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
         } detail: {
-            Viewport3DView(result: driver.preview ?? session.result, content: viewportContent)
+            Viewport3DView(
+                result: driver.preview ?? session.result, content: viewportContent, framingRequest: framingRequest)
                 .overlay(alignment: .top) {
                     if !document.model.instances.isEmpty {
                         Picker("Show", selection: viewportContentBinding) {
@@ -56,7 +58,7 @@ struct ContentView: View {
                         .padding()
                 }
         }
-        .inspector(isPresented: $appModel.showInspector) {
+        .inspector(isPresented: $inspectorShown) {
             InspectorView(
                 instance: selection.flatMap { id in document.model.instances.first { $0.id == id } },
                 joint: selection.flatMap { id in document.model.joints.first { $0.id == id } },
@@ -67,6 +69,7 @@ struct ContentView: View {
                 featureResult: selection.flatMap { session.result?.feature(id: $0) },
                 sketchResult: selection.flatMap { session.result?.sketch(id: $0) },
                 assistant: assistant,
+                tab: $inspectorTab,
                 driver: driver,
                 moveJoint: moveJoint,
                 setAppearance: setAppearance
@@ -75,22 +78,21 @@ struct ContentView: View {
         }
         .frame(minWidth: 900, minHeight: 600)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                ToolPicker(selectedTool: $appModel.selectedTool)
-            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    appModel.showInspector.toggle()
+                    inspectorShown.toggle()
                 } label: {
                     Label("Inspector", systemImage: "sidebar.trailing")
                 }
                 .help("Toggle Inspector (⌃⌘I)")
             }
         }
-        .task {
+        .task(id: llmApiKey) {
             setupAssistant()
         }
         .focusedSceneValue(\.exportAction, ExportAction { isExporting = true })
+        .focusedSceneValue(\.toggleAssistantAction, WindowAction { toggleAssistant() })
+        .focusedSceneValue(\.frameAllAction, WindowAction { framingRequest += 1 })
         .sheet(isPresented: $isExporting) {
             ExportSheet(session: session, scopes: ExportScope.choices(for: document.model, result: session.result))
         }
@@ -158,10 +160,21 @@ struct ContentView: View {
         }
     }
 
+    private func toggleAssistant() {
+        var state = InspectorState(isPresented: inspectorShown, tab: inspectorTab)
+        state.toggleAssistant()
+        inspectorShown = state.isPresented
+        inspectorTab = state.tab
+    }
+
     // MARK: - Assistant Setup
 
+    /// Rebuilt whenever the key changes, so a key entered in Settings reaches open windows.
     private func setupAssistant() {
-        guard !llmApiKey.isEmpty else { return }
+        guard !llmApiKey.isEmpty else {
+            assistant = nil
+            return
+        }
 
         assistant = Assistant(
             provider: ClaudeProvider(apiKey: llmApiKey),
@@ -169,25 +182,6 @@ struct ContentView: View {
             contextProvider: { [session] in session.assistantContext() },
             configuration: CADAssistantPrompt.configuration
         )
-    }
-}
-
-// MARK: - Tool Picker
-
-@MainActor
-struct ToolPicker: View {
-    @Binding var selectedTool: AppModel.EditingTool
-
-    var body: some View {
-        Picker("Tool", selection: $selectedTool) {
-            ForEach(AppModel.EditingTool.allCases) { tool in
-                Label(tool.label, systemImage: tool.icon)
-                    .help("\(tool.label) (\(tool.shortcut))")
-                    .tag(tool)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelStyle(.iconOnly)
     }
 }
 
@@ -204,24 +198,23 @@ struct InspectorView: View {
     let featureResult: FeatureResult?
     let sketchResult: SketchResult?
     let assistant: Assistant?
+    @Binding var tab: InspectorTab
     let driver: JointDriver
     let moveJoint: (Joint, Double) -> Void
     let setAppearance: (AppearanceTarget, Appearance?) -> Void
-    @Environment(AppModel.self) private var appModel
 
     var body: some View {
-        @Bindable var appModel = appModel
         VStack(spacing: 0) {
             HStack {
-                Picker("Inspector", selection: $appModel.inspectorTab) {
-                    ForEach(AppModel.InspectorTab.allCases) { tab in
+                Picker("Inspector", selection: $tab) {
+                    ForEach(InspectorTab.allCases) { tab in
                         Text(tab.label).tag(tab)
                     }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
 
-                if appModel.inspectorTab == .assistant, let assistant {
+                if tab == .assistant, let assistant {
                     ClearConversationButton(assistant: assistant)
                 }
             }
@@ -230,7 +223,7 @@ struct InspectorView: View {
 
             Divider()
 
-            switch appModel.inspectorTab {
+            switch tab {
             case .properties:
                 if let instance {
                     InstanceInspectorView(
@@ -301,5 +294,4 @@ private struct AssistantNotConfiguredView: View {
 
 #Preview {
     ContentView(document: CADModelDocument())
-        .environment(AppModel())
 }

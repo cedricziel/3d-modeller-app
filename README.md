@@ -96,7 +96,7 @@ Open or create a `.cadmodel` document. A small example, a plate with a hole:
 }
 ```
 
-The outline lists parameters, features, instances and joints with their rebuild status; select a feature to see its values in the inspector. Right-click a feature to suppress or delete it. With an API key in Settings, ask the assistant to build or change the model ("a 60 × 40 × 10 plate with a 5.5 mm hole in the middle"); every change it makes appears in the outline and can be undone with ⌘Z. File ▸ Export… writes STEP, STL or 3MF of the whole model, a part, a body or an instance.
+The outline lists parameters, features, instances and joints with their rebuild status; select a feature to see its values in the inspector. Right-click a feature to suppress or delete it. With an API key in Settings, ask the assistant to build or change the model ("a 60 × 40 × 10 plate with a 5.5 mm hole in the middle"); every change it makes appears in the outline and can be undone with ⌘Z. File ▸ Export… writes STEP, STL or 3MF of the whole model, a part, a body or an instance. View ▸ Toggle Assistant (⌘\) shows or hides the assistant, and View ▸ Frame All (⌘0) fits the whole model in the viewport.
 
 ## Architecture
 
