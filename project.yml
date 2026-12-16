@@ -2,8 +2,8 @@ name: 3DModellerApp
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
-    macOS: "26.0"
-  xcodeVersion: "16.0"
+    macOS: "27.0"
+  xcodeVersion: "27.3"
   generateEmptyDirectories: true
 
 packages:

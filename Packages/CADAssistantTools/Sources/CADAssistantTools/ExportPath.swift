@@ -241,7 +241,8 @@ public struct ExportDestination: Sendable {
         guard descriptor >= 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(descriptor, F_GETPATH, &buffer) == 0 else { return nil }
-        return URL(filePath: String(cString: buffer), directoryHint: .isDirectory)
+        let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        return URL(filePath: String(decoding: bytes, as: UTF8.self), directoryHint: .isDirectory)
     }
 
     private func failure(_ action: String) -> ExportError {

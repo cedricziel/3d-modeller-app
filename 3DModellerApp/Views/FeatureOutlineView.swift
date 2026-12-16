@@ -75,7 +75,7 @@ private struct ParameterRow: View {
                 EmptyView()
             }
         }
-        .help("\(parameter.name) = \(parameter.expression)")
+        .help("\(parameter.name) = \(parameter.expression.description)")
     }
 }
 

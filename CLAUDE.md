@@ -126,6 +126,6 @@ This is an AI-first parametric CAD app for macOS. A document holds parameters, p
 ## Project Configuration
 
 - Xcode project generated via XcodeGen (`project.yml`)
-- macOS 26.0 deployment target
+- macOS 27.0 deployment target (Xcode 27)
 - Swift 6.0 with strict concurrency
 - Document type: `com.example.3dmodeller.cadmodel` (`.cadmodel` extension, conforms to `public.json`)

@@ -4,8 +4,8 @@ import PackageDescription
 let package = Package(
     name: "CADAssistantTools",
     platforms: [
-        .macOS("26.0"),
-        .iOS("26.0"),
+        .macOS("27.0"),
+        .iOS("27.0"),
     ],
     products: [
         .library(name: "CADAssistantTools", targets: ["CADAssistantTools"]),
