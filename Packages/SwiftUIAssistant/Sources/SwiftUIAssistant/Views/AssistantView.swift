@@ -9,7 +9,7 @@ import SwiftUI
 /// AssistantView(assistant: assistant)
 /// ```
 public struct AssistantView: View {
-    @ObservedObject var assistant: Assistant
+    let assistant: Assistant
     let theme: any AssistantTheme
 
     @State private var inputText = ""

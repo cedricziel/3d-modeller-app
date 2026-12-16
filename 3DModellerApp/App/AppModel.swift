@@ -1,23 +1,17 @@
-import SwiftUI
-import Combine
+import Observation
 
 /// Global application state
 @MainActor
-final class AppModel: ObservableObject {
+@Observable
+final class AppModel {
     // MARK: - UI State
 
-    @Published var showInspector: Bool = true
+    var showInspector: Bool = true
 
-    @Published var inspectorTab: InspectorTab = .assistant
+    var inspectorTab: InspectorTab = .assistant
 
     /// Currently selected tool
-    @Published var selectedTool: EditingTool = .select
-
-    /// API key for the LLM provider
-    @AppStorage("llmApiKey") var llmApiKey: String = ""
-
-    /// Selected LLM provider
-    @AppStorage("llmProvider") var llmProvider: String = "claude"
+    var selectedTool: EditingTool = .select
 
     enum InspectorTab: String, CaseIterable, Identifiable {
         case properties

@@ -2,19 +2,14 @@ import SwiftUI
 
 /// Settings view for API configuration
 struct SettingsView: View {
-    @EnvironmentObject private var appModel: AppModel
+    @Environment(AppModel.self) private var appModel
+    @AppStorage("llmApiKey") private var llmApiKey = ""
+    @AppStorage("llmProvider") private var llmProvider = "claude"
 
     var body: some View {
         TabView {
-            apiSettingsTab
-                .tabItem {
-                    Label("API", systemImage: "key")
-                }
-
-            appearanceSettingsTab
-                .tabItem {
-                    Label("Appearance", systemImage: "paintbrush")
-                }
+            Tab("API", systemImage: "key") { apiSettingsTab }
+            Tab("Appearance", systemImage: "paintbrush") { appearanceSettingsTab }
         }
         .frame(width: 450, height: 250)
         .padding()
@@ -25,15 +20,15 @@ struct SettingsView: View {
     private var apiSettingsTab: some View {
         Form {
             Section {
-                Picker("Provider", selection: $appModel.llmProvider) {
+                Picker("Provider", selection: $llmProvider) {
                     Text("Claude").tag("claude")
                     Text("OpenAI").tag("openai")
                 }
 
-                SecureField("API Key", text: $appModel.llmApiKey)
+                SecureField("API Key", text: $llmApiKey)
                     .textFieldStyle(.roundedBorder)
 
-                if appModel.llmApiKey.isEmpty {
+                if llmApiKey.isEmpty {
                     Label("An API key is required for the assistant", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                         .font(.caption)
@@ -52,7 +47,8 @@ struct SettingsView: View {
     // MARK: - Appearance Settings
 
     private var appearanceSettingsTab: some View {
-        Form {
+        @Bindable var appModel = appModel
+        return Form {
             Section {
                 Toggle("Show Grid", isOn: .constant(true))
                 Toggle("Show Axes", isOn: .constant(true))
@@ -72,5 +68,5 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
-        .environmentObject(AppModel())
+        .environment(AppModel())
 }

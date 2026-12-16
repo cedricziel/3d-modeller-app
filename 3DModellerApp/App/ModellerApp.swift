@@ -2,12 +2,12 @@ import SwiftUI
 
 @main
 struct ModellerApp: App {
-    @StateObject private var appModel = AppModel()
+    @State private var appModel = AppModel()
 
     var body: some Scene {
         DocumentGroup { document in
             ContentView(document: document)
-                .environmentObject(appModel)
+                .environment(appModel)
         } makeDocument: { _, _ in
             CADModelDocument()
         }
@@ -63,7 +63,7 @@ struct ModellerApp: App {
         #if os(macOS)
             Settings {
                 SettingsView()
-                    .environmentObject(appModel)
+                    .environment(appModel)
             }
         #endif
     }
