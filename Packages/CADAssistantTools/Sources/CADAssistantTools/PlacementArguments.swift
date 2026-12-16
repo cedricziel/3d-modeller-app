@@ -1,7 +1,8 @@
 import CADModel
 import SwiftUIAssistant
 
-/// A placement argument whose given components replace those of an existing placement.
+/// A placement argument whose given translation components and whole given axis replace those of an existing
+/// placement.
 struct PlacementArguments {
     var translation: [String: Scalar] = [:]
     var rotationAxis: [String: Scalar] = [:]
@@ -10,7 +11,7 @@ struct PlacementArguments {
     init(_ object: [String: JSONValue], key: String = "placement") throws(ToolError) {
         let arguments = try Arguments(object, allowed: ["translation", "rotationAxis", "rotationDegrees"])
         translation = try FeatureSpec.vector(object["translation"], "\(key).translation")
-        rotationAxis = try FeatureSpec.vector(object["rotationAxis"], "\(key).rotationAxis")
+        rotationAxis = try FeatureSpec.axis(object["rotationAxis"], "\(key).rotationAxis")
         rotationDegrees = try arguments.scalar("rotationDegrees")
     }
 

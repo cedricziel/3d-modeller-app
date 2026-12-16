@@ -102,7 +102,7 @@ struct FeatureSpec: Equatable {
             let placementArguments = try Arguments(
                 placement, allowed: ["translation", "rotationAxis", "rotationDegrees"])
             translation = try Self.vector(placement["translation"], "placement.translation")
-            rotationAxis = try Self.vector(placement["rotationAxis"], "placement.rotationAxis")
+            rotationAxis = try Self.axis(placement["rotationAxis"], "placement.rotationAxis")
             rotationDegrees = try placementArguments.scalar("rotationDegrees")
         }
         operation = try arguments.string("operation")
@@ -111,6 +111,15 @@ struct FeatureSpec: Equatable {
         edges = try arguments.strings("edges", "edge names or filters")?.map(GeometryReference.init(parsing:))
         faces = try arguments.strings("faces", "face names or filters")?.map(GeometryReference.init(parsing:))
         try readSketchFields(arguments)
+    }
+
+    /// A direction is given whole: components left out are 0, so an edit replaces the old axis.
+    static func axis(_ value: JSONValue?, _ key: String) throws(ToolError) -> [String: Scalar] {
+        let given = try vector(value, key)
+        guard !given.isEmpty else { return [:] }
+        let axis = ["x": given["x"] ?? 0, "y": given["y"] ?? 0, "z": given["z"] ?? 0]
+        if axis.values.allSatisfy({ $0 == .number(0) }) { throw ToolError("'\(key)' must not be zero.") }
+        return axis
     }
 
     static func vector(_ value: JSONValue?, _ key: String) throws(ToolError) -> [String: Scalar] {
