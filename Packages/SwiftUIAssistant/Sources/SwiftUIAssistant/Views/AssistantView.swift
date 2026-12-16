@@ -32,6 +32,10 @@ public struct AssistantView: View {
                 streamingReply: assistant.streamingReply
             )
 
+            if let error = assistant.currentError {
+                ErrorBanner(message: error.localizedDescription) { assistant.dismissError() }
+            }
+
             Divider()
 
             // Input
@@ -51,13 +55,32 @@ public struct AssistantView: View {
         inputText = ""
 
         Task {
-            do {
-                try await assistant.send(message)
-            } catch {
-                // Error is stored in assistant.currentError
-                print("Assistant error: \(error)")
-            }
+            // A failure is kept in `currentError`, which the banner shows.
+            try? await assistant.send(message)
         }
+    }
+}
+
+/// A failed or cut-short reply, shown above the input until dismissed or the next message is sent
+struct ErrorBanner: View {
+    let message: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Dismiss", systemImage: "xmark", action: dismiss)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.orange.opacity(0.12))
     }
 }
 

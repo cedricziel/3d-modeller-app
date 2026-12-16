@@ -104,5 +104,7 @@ struct AssistantStopTests {
             Issue.record("Expected the network error, got \(String(describing: assistant.currentError))")
             return
         }
+        assistant.dismissError()
+        #expect(assistant.currentError.map { "\($0)" } == nil)
     }
 }

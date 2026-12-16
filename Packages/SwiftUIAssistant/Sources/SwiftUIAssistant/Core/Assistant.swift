@@ -90,6 +90,11 @@ public final class Assistant {
         currentError = nil
     }
 
+    /// Hides the current error once the user has seen it
+    public func dismissError() {
+        currentError = nil
+    }
+
     /// Register additional tools
     public func registerTool(_ tool: any AssistantTool) {
         toolRegistry.register(tool)
@@ -159,7 +164,9 @@ public final class Assistant {
     private func apply(_ event: LLMStreamEvent) {
         guard var reply = streamingReply else { return }
         switch event {
-        case .thinking:
+        case .thinking(let summary):
+            // A block starts with empty text, then its summary arrives in pieces.
+            reply.thinking = summary.isEmpty ? "" : reply.thinking + summary
             reply.isThinking = true
         case .text(let text):
             reply.text += text
@@ -194,9 +201,12 @@ public struct StreamingReply: Equatable, Sendable {
     public var text: String
     /// Whether the model is thinking rather than writing
     public var isThinking: Bool
+    /// The summary of the current thinking block, as far as it has arrived
+    public var thinking: String
 
-    public init(text: String = "", isThinking: Bool = false) {
+    public init(text: String = "", isThinking: Bool = false, thinking: String = "") {
         self.text = text
         self.isThinking = isThinking
+        self.thinking = thinking
     }
 }

@@ -75,6 +75,25 @@ struct AssistantStreamingTests {
         #expect(stillThinking == false)
     }
 
+    @Test("The summary of the current thinking block is published, and a new block starts it over")
+    func thinkingSummary() async throws {
+        let provider = GatedStreamingProvider(
+            [.event(.thinking("")), .event(.thinking("Sizing ")), .event(.thinking("the box")), .gate,
+             .event(.thinking("")), .gate],
+            response: LLMResponse(content: "Done", toolCalls: nil, stopReason: .endTurn))
+        let assistant = Assistant(provider: provider, tools: [], contextProvider: { MockContext() })
+
+        let task = Task { try await assistant.send("hi") }
+        let summarized = await waitUntil { assistant.streamingReply?.thinking == "Sizing the box" }
+        await provider.release()
+        let restarted = await waitUntil { assistant.streamingReply?.thinking == "" }
+        await provider.release()
+        try await task.value
+
+        #expect(summarized)
+        #expect(restarted)
+    }
+
     @Test("The partial reply is dropped when the turn fails")
     func failedTurnClearsReply() async throws {
         let provider = GatedStreamingProvider(

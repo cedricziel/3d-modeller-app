@@ -59,7 +59,8 @@ This is an AI-first parametric CAD app for macOS. A document holds parameters, p
 
 **SwiftUIAssistant** (`Packages/SwiftUIAssistant/`) - Standalone, reusable library for adding AI assistant capabilities to any SwiftUI app:
 
-- `LLMProvider` protocol - Abstraction for AI backends (Claude implemented; `ClaudeProvider` defaults to `claude-opus-5-5`, effort `medium`)
+- `LLMProvider` protocol - Abstraction for AI backends (Claude implemented; `ClaudeProvider` defaults to `claude-opus-5-5`, effort `medium`, 64000 max tokens, summarized adaptive thinking, automatic prompt caching and server-side refusal fallbacks (`fallbacks: "default"`); it retries overloaded, rate-limited and dropped requests twice before any output was reported)
+- `Assistant` reports refusals, cut-off replies and the tool-round cap (200 rounds) through `currentError`, which `AssistantView` shows as a banner
 - `AssistantTool` protocol - Define executable tools the AI can invoke
 - `Assistant` class - Orchestrates LLM calls and tool execution loops
 - `AssistantContext` protocol - Host app provides scene state to AI. With `AssistantConfiguration.attachesContextToMessages` the context travels with each user message (`Message.context`) instead of the system prompt, which stays fixed per conversation
