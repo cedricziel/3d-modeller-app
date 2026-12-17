@@ -49,6 +49,10 @@ public struct MeasureTool: AssistantTool {
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.measure(arguments)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        ToolLabel.join("Measure", ToolLabel.text(arguments, "kind"))
+    }
 }
 
 enum MeasureKind: String, CaseIterable {

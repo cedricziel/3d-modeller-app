@@ -40,6 +40,12 @@ public struct FindGeometryTool: AssistantTool {
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.findGeometry(arguments)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        guard let kind = ToolLabel.text(arguments, "kind") else { return "Find geometry" }
+        let target = ToolLabel.text(arguments, "instance") ?? ToolLabel.text(arguments, "body")
+        return target.map { "Find \(kind) of \($0)" } ?? "Find \(kind)"
+    }
 }
 
 extension CADSession {

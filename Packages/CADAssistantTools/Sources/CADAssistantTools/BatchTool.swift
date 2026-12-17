@@ -63,6 +63,11 @@ public struct BatchTool: AssistantTool {
         }
         return await session.batch(operations)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        guard case .array(let operations)? = arguments["operations"] else { return "Batch" }
+        return "Batch · \(ToolLabel.count(operations.count, "edit"))"
+    }
 }
 
 /// The edits of a running batch: the document they produce and what `write` would have reported for each.

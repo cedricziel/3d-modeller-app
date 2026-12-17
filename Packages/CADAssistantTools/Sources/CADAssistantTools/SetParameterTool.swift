@@ -49,6 +49,17 @@ public struct SetParameterTool: AssistantTool {
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.setParameter(arguments)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        if case .array(let list)? = arguments["parameters"] {
+            return "Set \(ToolLabel.count(list.count, "parameter"))"
+        }
+        let name = ToolLabel.text(arguments, "name")
+        if arguments["remove"]?.boolValue == true { return ToolLabel.join("Remove parameter", name) }
+        let label = ToolLabel.join("Set parameter", name)
+        guard name != nil, let value = arguments["expression"].flatMap(ToolLabel.value) else { return label }
+        return "\(label) = \(value)"
+    }
 }
 
 extension CADSession {

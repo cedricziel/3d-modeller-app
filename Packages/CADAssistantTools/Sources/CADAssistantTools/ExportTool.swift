@@ -37,6 +37,15 @@ public struct ExportTool: AssistantTool {
         ]
     }
 
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        let partAndBody = [ToolLabel.text(arguments, "part"), ToolLabel.text(arguments, "body")]
+            .compactMap { $0 }.joined(separator: " ")
+        let target = ToolLabel.text(arguments, "instance") ?? partAndBody
+        let what = target.isEmpty ? "model" : target
+        guard let format = ToolLabel.text(arguments, "format") else { return "Export \(what)" }
+        return "Export \(what) as \(format.uppercased())"
+    }
+
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         do throws(ToolError) {
             let request = try await session.exportRequest(arguments)
