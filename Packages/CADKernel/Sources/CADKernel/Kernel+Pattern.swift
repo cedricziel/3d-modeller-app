@@ -37,7 +37,14 @@ extension Kernel {
         return try boolean(.union, solid, image, feature: feature)
     }
 
+    /// Wraps every name in `prefix[…]`; a piece number stays the last bracket, `prefix[Plate.top][1]`.
     private static func prefixed(_ names: [[String]], _ prefix: String) -> [[String]] {
-        names.map { $0.map { "\(prefix)[\($0)]" } }
+        names.map { faceNames in
+            guard let primary = faceNames.first else { return [] }
+            return faceNames.map { name in
+                Naming.pieceNumber(name, of: primary).map { Naming.pieceName("\(prefix)[\(primary)]", $0) }
+                    ?? "\(prefix)[\(name)]"
+            }
+        }
     }
 }

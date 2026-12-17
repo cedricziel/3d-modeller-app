@@ -140,7 +140,8 @@ enum GeometryListing {
         }
         if let radius = face.radius { parts.append("r=\(Format.number(radius))") }
         parts.append("area \(Format.number(face.area))")
-        if face.names.count > 1 { parts.append("also \(face.names.dropFirst().joined(separator: ", "))") }
+        let others = face.names.dropFirst().filter { $0 != names.faces[index] }
+        if !others.isEmpty { parts.append("also \(others.joined(separator: ", "))") }
         return parts.joined(separator: "  ")
     }
 

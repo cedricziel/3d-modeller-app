@@ -168,7 +168,7 @@ struct NamingIntegrationTests {
         let names = TopologyNames(topology)
         let front = try #require(
             topology.faces.indices.first { index in
-                topology.faces[index].names == ["Plate.top"] && topology.faces[index].centroid.y < 18
+                topology.faces[index].names.first == "Plate.top" && topology.faces[index].centroid.y < 18
             })
 
         #expect(part.features.map(\.status) == [.ok, .ok, .ok])

@@ -95,8 +95,9 @@ struct OperationNamingTests {
         let topology = try Kernel.topology(of: merged)
 
         let tops = topology.faces.filter { $0.names.contains("Plate.top") || $0.names.contains("Other.top") }
-        #expect(Set(tops.map(\.names)) == [["Plate.top"], ["Plate.top", "Other.top"], ["Other.top"]])
-        let shared = try #require(tops.first { $0.names.count == 2 })
+        let unnumbered = tops.map { $0.names.filter { !$0.hasSuffix("]") } }
+        #expect(Set(unnumbered) == [["Plate.top"], ["Plate.top", "Other.top"], ["Other.top"]])
+        let shared = try #require(tops.first { $0.names.contains("Plate.top") && $0.names.contains("Other.top") })
         #expect(approx(shared.area, 400, tolerance: 1e-4))
     }
 
@@ -105,10 +106,55 @@ struct OperationNamingTests {
         let slot = try Kernel.box(
             width: 4, depth: 30, height: 3, placement: Placement(translation: SIMD3(18, -5, 3)), feature: "Slot")
         let slotted = try Kernel.boolean(.subtract, plate, slot, feature: "Slot")
-        let tops = try Kernel.topology(of: slotted).faces.filter { $0.names == ["Plate.top"] }
+        let tops = try Kernel.topology(of: slotted).faces.filter { $0.names.first == "Plate.top" }
 
         #expect(tops.count == 2)
         #expect(names(slotted).isSuperset(of: ["Slot.left", "Slot.right", "Slot.bottom"]))
+    }
+
+    @Test("The pieces of a split face are numbered by centroid, and the number is one of the face's names")
+    func pieceNumbers() throws {
+        let slotted = try Kernel.boolean(.subtract, plate, slot(x: 18), feature: "Slot")
+
+        #expect(try face("Plate.top[0]", in: slotted).centroid.x < 18)
+        #expect(try face("Plate.top[1]", in: slotted).centroid.x > 22)
+    }
+
+    @Test("A later cut elsewhere does not renumber the pieces")
+    func piecesKeepNumbers() throws {
+        let slotted = try Kernel.boolean(.subtract, plate, slot(x: 18), feature: "Slot")
+        let notch = try Kernel.box(
+            width: 2, depth: 20, height: 20, placement: Placement(translation: SIMD3(0, -1, -5)), feature: "Notch")
+        let notched = try Kernel.boolean(.subtract, slotted, notch, feature: "Notch")
+
+        #expect(try face("Plate.top[0]", in: notched).centroid.x < 18)
+        #expect(try face("Plate.top[1]", in: notched).centroid.x > 22)
+    }
+
+    @Test("Splitting a piece again keeps its number on the larger part and numbers the other one after the rest")
+    func resplitKeepsNumbers() throws {
+        let slotted = try Kernel.boolean(.subtract, plate, slot(x: 18), feature: "Slot")
+        let second = try Kernel.box(
+            width: 4, depth: 30, height: 3, placement: Placement(translation: SIMD3(28, -5, 3)), feature: "Second")
+        let split = try Kernel.boolean(.subtract, slotted, second, feature: "Second")
+
+        #expect(try face("Plate.top[0]", in: split).centroid.x < 18)
+        #expect(try face("Plate.top[1]", in: split).centroid.x > 32)
+        let added = try face("Plate.top[2]", in: split).centroid.x
+        #expect(added > 22 && added < 28)
+    }
+
+    @Test("A copy of a split face carries the piece numbers inside its prefix")
+    func copiesKeepNumbers() throws {
+        let slotted = try Kernel.boolean(.subtract, plate, slot(x: 18), feature: "Slot")
+        let row = try Kernel.pattern(slotted, copies: [Placement(translation: SIMD3(100, 0, 0))], feature: "P")
+
+        #expect(try face("P.copy2[Plate.top][1]", in: row).centroid.x > 122)
+    }
+
+    private func slot(x: Double) throws -> Solid {
+        try Kernel.box(
+            width: 4, depth: 30, height: 3, placement: Placement(translation: SIMD3(x, -5, 3)), feature: "Slot")
     }
 
     @Test("Faces no input explains are named after the feature")

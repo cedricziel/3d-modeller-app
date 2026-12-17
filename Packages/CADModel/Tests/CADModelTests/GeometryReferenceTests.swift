@@ -85,6 +85,37 @@ struct TopologyNamesTests {
         #expect(names.faces[5] == "B.top[1]")
         #expect(names.faces[6] == "B.top[0]")
     }
+
+    @Test("Numbers the kernel stored on the pieces win over the centroid order")
+    func storedPieceNumbers() {
+        var topology = slottedBox()
+        topology.faces[5].names = ["B.top", "B.top[0]"]
+        topology.faces[6].names = ["B.top", "B.top[1]"]
+        let names = TopologyNames(topology)
+
+        #expect(names.faces[5] == "B.top[0]")
+        #expect(names.faces[6] == "B.top[1]")
+    }
+
+    @Test("Pieces whose stored numbers are missing or repeat fall back to the centroid order")
+    func incompletePieceNumbers() {
+        var topology = slottedBox()
+        topology.faces[5].names = ["B.top", "B.top[0]"]
+        #expect(TopologyNames(topology).faces[5...6] == ["B.top[1]", "B.top[0]"])
+
+        topology.faces[6].names = ["B.top", "B.top[0]"]
+        #expect(TopologyNames(topology).faces[5...6] == ["B.top[1]", "B.top[0]"])
+    }
+
+    @Test("A piece answers to its stored number, and the bare name stays ambiguous")
+    func storedNumberResolves() {
+        var topology = slottedBox()
+        topology.faces[5].names = ["B.top", "B.top[0]"]
+        topology.faces[6].names = ["B.top", "B.top[1]"]
+
+        #expect((try? resolve(["B.top[0]"], .faces, in: topology)) == ["B.top[0]"])
+        #expect(error { _ = try resolve(["B.top"], .faces, in: topology) }.contains("matches 2 faces"))
+    }
 }
 
 @Suite("Geometry references")
