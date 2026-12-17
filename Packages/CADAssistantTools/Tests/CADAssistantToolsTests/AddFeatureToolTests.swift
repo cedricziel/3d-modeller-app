@@ -148,11 +148,11 @@ struct AddFeatureToolTests {
 
         #expect(
             try await refused(["radius": 1])
-                == "Missing 'type'. Types: box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, extrude, revolve."
+                == "Missing 'type'. Types: box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, extrude, revolve, pattern, mirror."
         )
         #expect(
             try await refused(["type": "wedge"])
-                == "Unknown type 'wedge'. Types: box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, extrude, revolve."
+                == "Unknown type 'wedge'. Types: box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, extrude, revolve, pattern, mirror."
         )
         #expect(try await refused(["type": "box", "width": 1, "depth": 1]) == "A box needs 'height'.")
         #expect(

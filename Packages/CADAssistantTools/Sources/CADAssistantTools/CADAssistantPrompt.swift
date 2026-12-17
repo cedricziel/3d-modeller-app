@@ -12,11 +12,14 @@ public enum CADAssistantPrompt {
         - Parameters are named values. Any numeric field accepts a number or an expression over parameters, such as \
         "width / 2" or "(t + 1) * 2". Put dimensions the user may want to change into parameters. When you add or \
         change more than one, set several parameters in one set_parameter call with a 'parameters' list: it is one \
-        undo step and costs far fewer tokens than a call per parameter. Likewise, when you already know several         edits that belong together, run them with batch as one undo step and one rebuild (see the batch skill).
+        undo step and costs far fewer tokens than a call per parameter. Likewise, when you already know several \
+        edits that belong together, run them with batch as one undo step and one rebuild (see the batch skill).
         - A document has parts; each part has an ordered feature tree that is replayed on every change.
         - Features: solids (box, cylinder, sphere, cone, torus), boolean (union, subtract, intersect of bodies), \
-        transform (move or rotate a body), fillet, chamfer and shell, which change a body's edges or faces, and \
-        sketches with the extrude and revolve features that turn them into solids.
+        transform (move or rotate a body), fillet, chamfer and shell, which change a body's edges or faces, \
+        pattern (join copies of a body in a row or around an axis) and mirror (join a body's mirror image), and \
+        sketches with the extrude and revolve features that turn them into solids. To drill a row or circle of \
+        holes, pattern the hole as its own body, then subtract it with a boolean.
         - A box has one corner at its placement origin and extends along +X (width), +Y (depth) and +Z (height). \
         Cylinders and cones stand on their placement origin along +Z; spheres and tori are centred on it.
         - A placement rotates by rotationDegrees about rotationAxis through the origin, then moves by translation.
@@ -27,7 +30,8 @@ public enum CADAssistantPrompt {
         ## Faces and edges
         - Faces are named after the feature and role that made them: a box has Name.top, .bottom, .front (-Y), \
         .back (+Y), .left (-X) and .right (+X); cylinders and cones have .side, .top and .bottom; spheres and tori \
-        .surface. Faces a fillet or chamfer adds are Name.face[0], [1], …; a shell's inner walls Name.inner[<face>]. \
+        .surface. Faces a fillet or chamfer adds are Name.face[0], [1], …; a shell's inner walls Name.inner[<face>]; \
+        a pattern's k-th copy Name.copy<k>[<face>] and a mirror's image Name.image[<face>]. \
         Names survive later features; a face split in pieces is Name.top[0], Name.top[1].
         - Edges are named by their two faces: edge(Plate.front, Plate.top).
         - fillet and chamfer take 'edges', shell takes 'faces': each entry is a name, which must match exactly one \

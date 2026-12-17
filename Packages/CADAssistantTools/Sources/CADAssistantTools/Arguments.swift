@@ -20,6 +20,8 @@ struct Arguments {
 
     func has(_ key: String) -> Bool { values[key] != nil }
 
+    subscript(_ key: String) -> JSONValue? { values[key] }
+
     func string(_ key: String) throws(ToolError) -> String? {
         guard let value = values[key] else { return nil }
         guard let text = value.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {

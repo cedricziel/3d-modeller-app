@@ -136,14 +136,14 @@ extension FeatureSpec {
                 operation: operation))
     }
 
-    private func rejectKeys(_ keys: [String: Bool], type: String) throws(ToolError) {
+    func rejectKeys(_ keys: [String: Bool], type: String) throws(ToolError) {
         if let key = keys.filter(\.value).keys.sorted().first {
             throw ToolError("\(type.prefix(1).uppercased() + type.dropFirst()) does not take '\(key)'.")
         }
     }
 
-    private func rejectDimensions(except allowed: String, type: String) throws(ToolError) {
-        if let extra = dimensions.keys.sorted().first(where: { $0 != allowed }) {
+    func rejectDimensions(except allowed: String..., type: String) throws(ToolError) {
+        if let extra = dimensions.keys.sorted().first(where: { !allowed.contains($0) }) {
             throw ToolError("\(type.prefix(1).uppercased() + type.dropFirst()) does not take '\(extra)'.")
         }
     }
