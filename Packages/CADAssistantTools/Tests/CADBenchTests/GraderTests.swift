@@ -76,6 +76,24 @@ struct GraderTests {
         #expect(empty.outcomes[0] == CheckOutcome(check: Check.gate.description, passed: false, detail: "no bodies"))
     }
 
+    @Test("The gate accepts a body imported from a STEP file of several solids")
+    func gateAcceptsImportedSolids() async throws {
+        let model = try await RebuildEngine(kernel: OCCTGeometryKernel())
+            .build(part([box("A", 1, 1, 1), box("B", 1, 1, 1, at: Vector3(5, 0, 0))]))
+        let folder = FileManager.default.temporaryDirectory.appending(path: "grader-import-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "two.step")
+        _ = try model.geometry.export(.document, of: model.result, as: .step, to: url)
+        let data = try Data(contentsOf: url)
+
+        let imported = await grade(
+            [.gate],
+            part([Feature(name: "Import1", kind: .stepImport(STEPImportFeature(fileName: "two.step", data: data)))]))
+
+        #expect(imported.passed, "\(imported.outcomes)")
+    }
+
     @Test("Selectors refuse unknown parts, unknown bodies and names shared by several parts")
     func selectorRefusals() async {
         let document = CADDocument(parts: [

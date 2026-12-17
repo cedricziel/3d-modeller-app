@@ -66,7 +66,7 @@ public struct Grader<Kernel: GeometryKernel>: Sendable {
         let result = model.result
         switch check {
         case .gate:
-            return gate(result)
+            return gate(result, document: document)
         case .bodyCount(let expected):
             let count = result.bodies.count
             return (count == expected, count == 1 ? "1 body" : "\(count) bodies")
@@ -146,7 +146,7 @@ public struct Grader<Kernel: GeometryKernel>: Sendable {
         }
     }
 
-    private func gate(_ result: RebuildResult) -> (Bool, String) {
+    private func gate(_ result: RebuildResult, document: CADDocument) -> (Bool, String) {
         let qualified = result.parts.count > 1
         func label(_ part: PartResult, _ name: String) -> String { qualified ? "\(part.name)/\(name)" : name }
         var problems: [String] = []
@@ -157,8 +157,11 @@ public struct Grader<Kernel: GeometryKernel>: Sendable {
                 case .ok, .suppressed: continue
                 }
             }
+            let imported = document.parts.first { $0.id == part.id }?.importedBodies() ?? []
             for body in part.bodies {
-                if let problem = Self.problem(with: body) { problems.append("\(label(part, body.name)): \(problem)") }
+                if let problem = Self.problem(with: body, imported: imported.contains(body.name)) {
+                    problems.append("\(label(part, body.name)): \(problem)")
+                }
             }
         }
         for instance in result.assembly?.instances ?? [] where instance.status != .ok {
@@ -243,12 +246,13 @@ public struct Grader<Kernel: GeometryKernel>: Sendable {
         return (passed, "\(name) is at \(BenchFormat.vector(position)) from \(relativeTo ?? "the origin")")
     }
 
-    private static func problem(with body: BodyResult) -> String? {
+    /// A STEP import keeps every solid of its file, so an imported body may hold several.
+    private static func problem(with body: BodyResult, imported: Bool) -> String? {
         if let error = body.error { return error }
         guard let metrics = body.metrics else { return "no measurements" }
         if !metrics.isValid { return "invalid shape" }
         if !metrics.isClosed { return "not closed" }
-        if metrics.solidCount != 1 { return "\(metrics.solidCount) solids" }
+        if metrics.solidCount == 0 || (metrics.solidCount > 1 && !imported) { return "\(metrics.solidCount) solids" }
         return nil
     }
 

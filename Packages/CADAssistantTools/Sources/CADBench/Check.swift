@@ -195,7 +195,7 @@ extension Check: CustomStringConvertible {
     public var description: String {
         switch self {
         case .gate:
-            return "gate: every feature ok, every body one valid closed solid"
+            return "gate: every feature ok, every body one valid closed solid (or several, imported from STEP)"
         case .bodyCount(let count):
             return "body count = \(count)"
         case .boundingBox(let selector, let min, let max, let size, let tolerance):
