@@ -82,6 +82,16 @@ public struct TransformFeature: Sendable, Hashable {
 
 /// The solids of a STEP file, kept in the document so it rebuilds without the file.
 public struct STEPImportFeature: Sendable, Hashable {
+    /// The largest file an import takes, since the document carries its bytes (a third more as base64).
+    public static let maximumSize = 20 << 20
+
+    /// Why a file of `bytes` cannot be imported, or nil when it can.
+    public static func sizeProblem(_ bytes: Int, file: String) -> String? {
+        guard bytes > maximumSize else { return nil }
+        let limit = ByteCountFormatter.string(fromByteCount: Int64(maximumSize), countStyle: .file)
+        return "\(file) is larger than the import limit of \(limit)."
+    }
+
     /// The name of the file the data came from.
     public var fileName: String
     /// The file's bytes.

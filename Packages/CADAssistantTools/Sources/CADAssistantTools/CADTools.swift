@@ -12,6 +12,7 @@ public enum CADTools {
         ] + writes(session: session) + [
             BatchTool(session: session),
             ExportTool(session: session),
+            ImportSTEPTool(session: session),
             ListSkillsTool(library: CADSkills.library),
             GetSkillTool(library: CADSkills.library),
         ]

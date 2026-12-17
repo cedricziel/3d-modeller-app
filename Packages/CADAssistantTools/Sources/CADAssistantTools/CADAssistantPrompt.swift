@@ -52,7 +52,10 @@ public enum CADAssistantPrompt {
         it. The listing shows appearances after the part name and after an instance's placement; render_views and \
         exports use them.
 
-        ## Export
+        ## Import and export
+        - import_step adds a STEP file from the import folder to a part as one fixed body (a stepImport feature, \
+        faces <feature>.face[<n>]); the document keeps a copy of the file. Use it when the user names a STEP file \
+        to bring in; edit_feature moves it or changes its operation.
         - export writes the rebuilt model to a file when the user asks for one: step for CAD (exact geometry; an \
         assembly keeps its parts, instances, names and colours), stl or 3mf for printing (triangles; tolerance sets \
         the largest gap in mm). Without part, body or instance it exports the assembly when there are instances, \
