@@ -1,3 +1,4 @@
+import CADAssistantTools
 import SwiftUI
 import SwiftUIAssistant
 
@@ -30,19 +31,15 @@ struct ModellerApp: App {
 }
 
 extension APIKeyStore {
-    /// The keychain service of the app's Anthropic key; `cadbench --app-key` reads the same item.
-    static let appService = "com.example.3dmodeller"
-    /// Where the app kept the key before the keychain, in its standard defaults.
-    static let legacyDefaultsKey = "llmApiKey"
-
     /// The app's key store, with a key left in the defaults by an earlier version moved into the keychain.
-    /// As the host of the unit tests, the app uses an empty service and leaves the user's key and defaults alone.
+    /// As the host of the unit tests, the app keeps keys in memory and leaves the user's key and defaults alone.
     static func forApp() -> APIKeyStore {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
-            return APIKeyStore(storage: KeychainSecretStorage(service: "\(appService).tests"))
+            return APIKeyStore(storage: InMemorySecretStorage(), account: AppCredentials.account)
         }
-        let store = APIKeyStore(storage: KeychainSecretStorage(service: appService))
-        try? store.migrateLegacyKey(from: .standard, key: legacyDefaultsKey)
+        let store = APIKeyStore(
+            storage: KeychainSecretStorage(service: AppCredentials.service), account: AppCredentials.account)
+        try? store.migrateLegacyKey(from: .standard, key: AppCredentials.legacyDefaultsKey)
         return store
     }
 }

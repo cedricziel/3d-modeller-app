@@ -323,5 +323,5 @@ private struct AssistantNotConfiguredView: View {
 
 #Preview {
     ContentView(document: CADModelDocument())
-        .environment(APIKeyStore(storage: KeychainSecretStorage(service: "com.example.3dmodeller.preview")))
+        .environment(APIKeyStore(storage: InMemorySecretStorage()))
 }

@@ -16,7 +16,7 @@ struct SettingsView: View {
 
                 HStack {
                     Button("Save", action: save)
-                        .disabled(draft == apiKeys.key)
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines) == apiKeys.key)
                     Button("Remove", role: .destructive) {
                         perform { try apiKeys.delete() }
                     }
@@ -59,4 +59,9 @@ struct SettingsView: View {
             failure = error.localizedDescription
         }
     }
+}
+
+#Preview {
+    SettingsView()
+        .environment(APIKeyStore(storage: InMemorySecretStorage()))
 }

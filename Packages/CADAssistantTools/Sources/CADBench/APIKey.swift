@@ -1,13 +1,8 @@
+import CADAssistantTools
 import Foundation
 import SwiftUIAssistant
 
 public enum APIKey {
-    /// The app's bundle identifier: its keychain service and its preferences domain.
-    static let appService = "com.example.3dmodeller"
-    static let appAccount = "anthropic"
-    /// Where app versions before the keychain kept the key.
-    static let legacyDefaultsKey = "llmApiKey"
-
     public static func resolve(
         environment: [String: String], useAppKey: Bool, savedInApp: () throws(UsageError) -> String?
     ) throws(UsageError) -> String {
@@ -27,20 +22,21 @@ public enum APIKey {
     /// read the item, because the app created it. A key the app has not moved to the keychain yet is read from the
     /// sandboxed app's preferences.
     public static func savedInApp() throws(UsageError) -> String? {
+        let app = AppCredentials.service
         let preferences = FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Containers/\(appService)/Data/Library/Preferences/\(appService).plist")
-        return try savedInApp(keychain: KeychainSecretStorage(service: appService), legacyPreferences: preferences)
+            .appending(path: "Library/Containers/\(app)/Data/Library/Preferences/\(app).plist")
+        return try savedInApp(keychain: KeychainSecretStorage(service: app), legacyPreferences: preferences)
     }
 
     static func savedInApp(keychain: any SecretStorage, legacyPreferences: URL) throws(UsageError) -> String? {
         do {
-            if let key = try keychain.read(account: appAccount), !key.isEmpty { return key }
+            if let key = try keychain.read(account: AppCredentials.account), !key.isEmpty { return key }
         } catch {
             throw UsageError("Could not read the app's API key from the keychain: \(error.localizedDescription)")
         }
         guard let data = try? Data(contentsOf: legacyPreferences),
             let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return nil }
-        return values[legacyDefaultsKey] as? String
+        return values[AppCredentials.legacyDefaultsKey] as? String
     }
 }

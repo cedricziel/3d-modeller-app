@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Synchronization
 
 /// Somewhere to keep small secrets, such as API keys, by account name.
 public protocol SecretStorage: Sendable {
@@ -64,4 +65,19 @@ public struct KeychainError: LocalizedError, Equatable {
         let message = SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error"
         return "Keychain error \(status): \(message)"
     }
+}
+
+/// Secrets kept in memory for the life of the value, for tests and previews.
+public final class InMemorySecretStorage: SecretStorage {
+    private let secrets: Mutex<[String: String]>
+
+    public init(_ secrets: [String: String] = [:]) {
+        self.secrets = Mutex(secrets)
+    }
+
+    public func read(account: String) throws -> String? { secrets.withLock { $0[account] } }
+
+    public func save(_ secret: String, account: String) throws { secrets.withLock { $0[account] = secret } }
+
+    public func delete(account: String) throws { _ = secrets.withLock { $0.removeValue(forKey: account) } }
 }
