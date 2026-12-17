@@ -36,7 +36,11 @@ extension APIKeyStore {
     static let legacyDefaultsKey = "llmApiKey"
 
     /// The app's key store, with a key left in the defaults by an earlier version moved into the keychain.
+    /// As the host of the unit tests, the app uses an empty service and leaves the user's key and defaults alone.
     static func forApp() -> APIKeyStore {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return APIKeyStore(storage: KeychainSecretStorage(service: "\(appService).tests"))
+        }
         let store = APIKeyStore(storage: KeychainSecretStorage(service: appService))
         try? store.migrateLegacyKey(from: .standard, key: legacyDefaultsKey)
         return store
