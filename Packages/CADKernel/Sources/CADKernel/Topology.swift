@@ -97,8 +97,14 @@ extension Kernel {
         default:
             break
         }
+        let centroid = inertia?.centerOfMass ?? .zero
+        if let point = origin, let direction = axis, simd_length(direction) > 0 {
+            // The surface's own axis position can lie far along the axis, such as a drilled hole's cutter start.
+            let unit = simd_normalize(direction)
+            origin = point + simd_dot(centroid - point, unit) * unit
+        }
         return FaceInfo(
-            names: names, surface: surface, centroid: inertia?.centerOfMass ?? .zero, area: inertia?.area ?? 0,
+            names: names, surface: surface, centroid: centroid, area: inertia?.area ?? 0,
             normal: normal, axisOrigin: origin, axis: axis, radius: radius)
     }
 
