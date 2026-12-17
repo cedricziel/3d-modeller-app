@@ -6,7 +6,7 @@ description: Profiles a primitive cannot make, such as L or T sections, slots, p
 ## Sketches
 
 - Use a sketch for any profile a primitive cannot make: L or T sections, slots, plates with cut-outs, turned parts. add_sketch takes the whole sketch in one call; edit_sketch changes it; get_sketch shows it.
-- Planes: XY (x = X, y = Y, normal +Z), XZ (x = X, y = Z, normal -Y), YZ (x = Y, y = Z, normal +X), or a planar face such as Box1.top with 'body' (normal out of the body). 'offset' moves the plane along its normal.
+- Planes: XY (x = X, y = Y, normal +Z), XZ (x = X, y = Z, normal -Y), YZ (x = Y, y = Z, normal +X), or a planar face such as Box1.top with 'body' (normal out of the body). On a face, x is the X axis projected onto it (Y for a face facing ±X) and turns smoothly as the face tilts; y = normal × x; check a tilted face's axes with get_sketch before dimensioning. 'offset' moves the plane along its normal.
 - Entities: line {start, end}, arc {center, radius, startAngle, endAngle} (degrees, counter-clockwise), circle {center, radius}, point {at}; construction: true for helper geometry. They are named line1, arc1, circle1, point1… Points are line1.start, line1.end, arc1.start, arc1.end, arc1.center, circle1.center.
 - Draw the entities close to their final positions: the coordinates are only the solver's starting guess.
 - angle is directed: counter-clockwise from the first line's direction (start to end) to the second's. Where line1 ends and line2 starts, the angle inside that corner is 180 minus the value: for a 30° corner give 150. Check the value against the drawing: the wrong one can leave the sketch unsolvable.

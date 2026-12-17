@@ -39,16 +39,35 @@ public struct SketchFrame: Sendable, Hashable {
     }
 
     /// The plane of a planar face: the normal points out of the body, the origin is the coordinate origin projected
-    /// onto the plane, x is the first coordinate axis that does not stand (nearly) perpendicular on it,
-    /// y = normal × x. Give the face in its body's own coordinates so the frame moves with the body.
+    /// onto the plane, x is `xReference(for:)` projected onto it, y = normal × x. Give the face in its body's own
+    /// coordinates so the frame moves with the body.
     public static func face(_ face: FaceDescriptor, offset: Double) -> SketchFrame? {
         guard face.surface == .plane, let normal = face.normal, simd_length(normal) > 0 else { return nil }
         let n = simd_normalize(normal)
-        let worldAxes: [SIMD3<Double>] = [SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)]
-        let projections = worldAxes.map { $0 - simd_dot($0, n) * n }
-        guard let projection = projections.first(where: { simd_length($0) > 0.1 }) else { return nil }
-        let x = simd_normalize(projection)
+        let x = inPlane(xReference(for: n), of: n)
         return SketchFrame(origin: (simd_dot(face.centroid, n) + offset) * n, xAxis: x, yAxis: simd_cross(n, x))
+    }
+
+    /// The direction whose projection onto a face with normal `n` becomes the sketch's x axis: +X for faces whose
+    /// normal is perpendicular to X, +Y for faces facing ±X (where the projection of X vanishes), and a smooth blend
+    /// in between. A tangent field on a sphere cannot avoid a zero, so the x axis is undefined for two opposite
+    /// normals, about 40° from ±X and off every coordinate plane; everywhere else it turns smoothly with the normal,
+    /// so a face that tilts a little never turns its sketch a lot.
+    static func xReference(for n: SIMD3<Double>) -> SIMD3<Double> {
+        let weight = pow(n.x * n.x, 3)
+        let angle = maximumTwist * (1 - weight)
+        return SIMD3(1, reach * weight * cos(angle), reach * weight * sin(angle))
+    }
+
+    private static let reach = 4.0
+    private static let maximumTwist = 40 * Double.pi / 180
+
+    private static func inPlane(_ reference: SIMD3<Double>, of n: SIMD3<Double>) -> SIMD3<Double> {
+        let projection = reference - simd_dot(reference, n) * n
+        if simd_length(projection) > 1e-9 * simd_length(reference) { return simd_normalize(projection) }
+        // Only at the zero of the field: any direction in the plane will do.
+        let axis: SIMD3<Double> = abs(n.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+        return simd_normalize(simd_cross(axis, n))
     }
 }
 
