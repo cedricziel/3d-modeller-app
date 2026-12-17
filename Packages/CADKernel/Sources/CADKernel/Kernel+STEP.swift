@@ -1,5 +1,6 @@
 import Foundation
 import OCCTSwift
+import Synchronization
 import simd
 
 /// A part written once to a STEP file: its bodies at the part's own coordinates.
@@ -121,6 +122,48 @@ extension Kernel {
                 solids: shape.solids.map { Solid(shape: $0, feature: "STEP") }, names: names, colors: colors,
                 namedColors: namedColors)
         }
+    }
+
+    /// Every solid in STEP data as one body, scaled to millimetres from the file's own unit and then placed. Its faces
+    /// are named `<feature>.face[<n>]` in file order.
+    public static func importSTEP(_ data: Data, placement: Placement = .identity, feature: String = "Import") throws
+        -> Solid
+    {
+        try validate(placement)
+        let shape = try importedShape(data)
+        return try OCCTSerial.withLock { Solid(shape: try placed(shape, placement), feature: feature) }
+    }
+
+    /// The last few imports, because every rebuild replays them and parsing STEP is slow.
+    private static let importCache = Mutex<[(data: Data, shape: Shape)]>([])
+
+    private static func importedShape(_ data: Data) throws -> Shape {
+        if let shape = importCache.withLock({ $0.first { $0.data == data }?.shape }) { return shape }
+        let url = FileManager.default.temporaryDirectory.appending(path: "cadkernel-import-\(UUID().uuidString).step")
+        do {
+            try data.write(to: url)
+        } catch {
+            throw KernelError.operationFailed("read the STEP data")
+        }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let shape = try OCCTSerial.withLock {
+            let solids: [Shape]
+            do {
+                solids = try Shape.loadSTEP(from: url, unitInMeters: 0.001).solids
+            } catch {
+                throw KernelError.operationFailed("read the STEP data")
+            }
+            guard !solids.isEmpty else { throw KernelError.operationFailed("find a solid in the STEP data") }
+            guard let shape = solids.count == 1 ? solids[0] : Shape.compound(solids) else {
+                throw KernelError.operationFailed("combine the solids of the STEP data")
+            }
+            return shape
+        }
+        importCache.withLock { cache in
+            cache.insert((data, shape), at: 0)
+            cache = Array(cache.prefix(4))
+        }
+        return shape
     }
 
     private static func add(_ product: STEPProduct, to document: Document) throws -> Int64 {
