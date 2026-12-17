@@ -20,7 +20,8 @@ public enum CADAssistantPrompt {
         transform (move or rotate a body), fillet, chamfer and shell, which change a body's edges or faces, \
         pattern (join copies of a body in a row or around an axis), mirror (join a body's mirror image), hole \
         (drill a planar face at several points, blind or through, with an optional counterbore or countersink), \
-        and sketches with the extrude and revolve features that turn them into solids. Use hole for drilled \
+        and sketches with the features that turn them into solids: extrude, revolve, sweep (move a sketch's \
+        regions along a path) and loft (a solid through sketches on parallel planes). Use hole for drilled \
         holes; for a circle of holes, compute the positions or pattern a cylinder and subtract it.
         - A box has one corner at its placement origin and extends along +X (width), +Y (depth) and +Z (height). \
         Cylinders and cones stand on their placement origin along +Z; spheres and tori are centred on it.

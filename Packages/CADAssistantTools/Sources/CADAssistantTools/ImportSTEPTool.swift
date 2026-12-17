@@ -69,6 +69,7 @@ extension CADSession {
             let partIndex = try document.partIndex(named: try arguments.string("part"))
             var given = try FeatureSpec(arguments)
             given.type = "stepImport"
+            given.path = nil  // here 'path' names the file, not a sweep path
             given.importedFile = STEPImportFeature(fileName: file.name, data: file.data)
             let kind = try given.kind(given: given)
             let name = try arguments.string("name") ?? Naming.nextFeature("Import", in: document, part: partIndex)

@@ -31,6 +31,17 @@ struct CADSkillsTests {
         #expect(!body.contains("Extrude1.start (on the sketch plane)"))
     }
 
+    @Test("The sketches skill teaches sweeps and lofts with a worked example")
+    func sweepsAndLofts() throws {
+        let body = try #require(CADSkills.library.skill(named: "sketches")).body
+        #expect(body.contains("## Sweeps and lofts\n"))
+        #expect(body.contains(#""type": "sweep", "sketch": "Bend", "path": "BendPath""#))
+        #expect(body.contains(#""type": "loft", "sections": ["Base", "Top"]"#))
+        #expect(body.contains("Sweep1.end"))
+        #expect(CADSkills.library.skill(named: "sketches")?.description.contains("sweep") == true)
+        #expect(CADAssistantPrompt.system.contains("sweep (move a sketch's regions along a path)"))
+    }
+
     @Test("The assemblies skill teaches instances")
     func assemblies() throws {
         let body = try #require(CADSkills.library.skill(named: "assemblies")).body

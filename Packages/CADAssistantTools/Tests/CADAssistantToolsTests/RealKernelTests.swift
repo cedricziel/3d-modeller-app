@@ -87,6 +87,40 @@ struct RealSketchTests {
         #expect(faces.message.contains("Extrude1.side[Sketch1.line1]  plane"))
         #expect(faces.message.contains("Extrude1.end  plane"))
     }
+
+    @Test("The sketches skill's pipe sweeps a circle up and around a tangent bend")
+    func sweptPipe() async throws {
+        let session = CADSession(
+            document: CADDocument(parts: [Part(name: "Pipe")]), kernel: OCCTGeometryKernel(),
+            sketchSolver: PlaneGCSSketchSolver())
+        let tools = Dictionary(uniqueKeysWithValues: CADTools.all(session: session).map { ($0.name, $0) })
+        _ = try await tools["add_sketch"]!.execute(arguments: [
+            "name": "Bend", "plane": "XY", "entities": [["type": "circle", "center": [0, 0], "radius": 6]],
+        ])
+        let path = try await tools["add_sketch"]!.execute(arguments: [
+            "name": "BendPath", "plane": "XZ",
+            "entities": [
+                ["type": "line", "start": [0, 0], "end": [0, 40]],
+                ["type": "arc", "center": [20, 40], "radius": 20, "startAngle": 90, "endAngle": 180],
+                ["type": "line", "start": [20, 60], "end": [60, 60]],
+            ],
+            "constraints": [
+                ["type": "tangentAt", "points": ["line1.end", "arc1.end"]],
+                ["type": "tangentAt", "points": ["arc1.start", "line2.start"]],
+            ],
+        ])
+        #expect(path.success, "\(path.message)")
+
+        let sweep = try await tools["add_feature"]!.execute(arguments: [
+            "type": "sweep", "sketch": "Bend", "path": "BendPath",
+        ])
+        // π·6²·(40 + 40 + π·20/2) for the two lines and the quarter bend.
+        let volume = Double.pi * 36 * (80 + Double.pi * 10)
+        #expect(sweep.message.contains("Sweep1: ok"), "\(sweep.message)")
+        #expect(sweep.message.contains("Body1 (Pipe): valid closed solid"), "\(sweep.message)")
+        let built = try #require(session.result?.parts.first?.bodies.first?.metrics?.volume)
+        #expect(abs(built - volume) < volume * 1e-3, "\(built) vs \(volume)")
+    }
 }
 
 @MainActor
