@@ -122,7 +122,7 @@ public struct OCCTGeometryKernel: GeometryKernel {
                 FaceDescriptor(
                     names: face.names, surface: CADModel.SurfaceKind(rawValue: face.surface.rawValue) ?? .other,
                     centroid: face.centroid, area: face.area, normal: face.normal, axisOrigin: face.axisOrigin,
-                    axis: face.axis, radius: face.radius)
+                    axis: face.axis, radius: face.radius, color: face.color)
             },
             edges: topology.edges.map { edge in
                 EdgeDescriptor(
@@ -141,8 +141,7 @@ public struct OCCTGeometryKernel: GeometryKernel {
     }
 
     public func mesh(of body: Solid) throws -> BodyMesh {
-        let mesh = try Kernel.tessellate(body, tolerance: tessellationTolerance)
-        return BodyMesh(positions: mesh.positions, normals: mesh.normals, indices: mesh.indices)
+        try mesh(of: body, tolerance: tessellationTolerance)
     }
 }
 
