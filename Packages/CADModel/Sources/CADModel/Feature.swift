@@ -32,6 +32,8 @@ public enum FeatureKind: Sendable, Hashable {
     case sketch(SketchFeature)
     case extrude(ExtrudeFeature)
     case revolve(RevolveFeature)
+    case sweep(SweepFeature)
+    case loft(LoftFeature)
     case pattern(PatternFeature)
     case mirror(MirrorFeature)
     case hole(HoleFeature)
@@ -252,29 +254,33 @@ public enum SolidOperation: Sendable, Hashable {
 extension FeatureKind {
     var createsNewBody: Bool { solidOperation == .newBody }
 
-    /// How a solid-making feature (primitive, extrude, revolve, import) combines with the bodies before it.
+    /// How a solid-making feature (primitive, extrude, revolve, import, sweep, loft) combines with earlier bodies.
     public var solidOperation: SolidOperation? {
         switch self {
         case .primitive(let primitive): primitive.operation
         case .extrude(let extrude): extrude.operation
         case .revolve(let revolve): revolve.operation
         case .stepImport(let stepImport): stepImport.operation
+        case .sweep(let sweep): sweep.operation
+        case .loft(let loft): loft.operation
         case .boolean, .transform, .fillet, .chamfer, .shell, .sketch, .pattern, .mirror, .hole: nil
         }
     }
 
-    /// The sketch an extrude or revolve uses.
-    public var sketchReference: String? {
+    /// The sketches an extrude, revolve, sweep or loft uses, profile first.
+    public var sketchReferences: [String] {
         switch self {
-        case .extrude(let extrude): extrude.sketch
-        case .revolve(let revolve): revolve.sketch
-        default: nil
+        case .extrude(let extrude): [extrude.sketch]
+        case .revolve(let revolve): [revolve.sketch]
+        case .sweep(let sweep): [sweep.sketch] + (sweep.path.sketch.map { [$0] } ?? [])
+        case .loft(let loft): loft.sections.map(\.sketch)
+        default: []
         }
     }
 
     func affectedBody(newBody: String?) -> String? {
         switch self {
-        case .primitive, .extrude, .revolve, .stepImport: solidOperation?.targetBody ?? newBody
+        case .primitive, .extrude, .revolve, .stepImport, .sweep, .loft: solidOperation?.targetBody ?? newBody
         case .sketch: nil
         case .boolean(let boolean): boolean.target
         case .transform(let transform): transform.body
@@ -302,7 +308,9 @@ extension FeatureKind {
             if case .upToFace(_, let face) = extrude.extent { [face] } else { [] }
         case .revolve(let revolve):
             if case .edge(_, let edge) = revolve.axis { [edge] } else { [] }
-        case .primitive, .boolean, .transform, .pattern, .stepImport: []
+        case .sweep(let sweep):
+            if case .edges(_, let edges) = sweep.path { edges } else { [] }
+        case .primitive, .boolean, .transform, .pattern, .stepImport, .loft: []
         }
     }
 
@@ -346,6 +354,20 @@ extension FeatureKind {
                 revolve.axis = .edge(body: body, edge: edge.renamingFeature(old, to: new))
             }
             self = .revolve(revolve)
+        case .sweep(var sweep):
+            if sweep.sketch == old { sweep.sketch = new }
+            switch sweep.path {
+            case .sketch(let sketch, let entities):
+                sweep.path = .sketch(sketch == old ? new : sketch, entities: entities)
+            case .edges(let body, let edges):
+                sweep.path = .edges(body: body, edges: rename(edges))
+            }
+            self = .sweep(sweep)
+        case .loft(var loft):
+            for index in loft.sections.indices where loft.sections[index].sketch == old {
+                loft.sections[index].sketch = new
+            }
+            self = .loft(loft)
         case .primitive, .boolean, .transform, .pattern, .stepImport:
             break
         }

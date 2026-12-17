@@ -163,7 +163,7 @@ struct SketchCodingTests {
             )
         )
         #expect(revolve.bodyReferences == ["Body3"])
-        #expect(revolve.sketchReference == "S")
+        #expect(revolve.sketchReferences == ["S"])
     }
 
     @Test("Renaming a feature rewrites sketch references, face names and body references")

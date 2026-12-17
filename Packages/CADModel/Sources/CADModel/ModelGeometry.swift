@@ -154,6 +154,10 @@ private struct NoKernel: GeometryKernel {
     func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> Never {
         throw unavailable
     }
+    func sweep(_ profile: SketchProfile, along path: [PathSegment], feature: String) throws -> Never {
+        throw unavailable
+    }
+    func loft(_ sections: [SketchProfile], ruled: Bool, feature: String) throws -> Never { throw unavailable }
     func topology(of body: Never) throws -> BodyTopology {}
     func metrics(of body: Never) throws -> BodyMetrics {}
     func mesh(of body: Never) throws -> BodyMesh {}

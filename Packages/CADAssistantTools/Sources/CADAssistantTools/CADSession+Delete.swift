@@ -21,11 +21,11 @@ extension CADSession {
 }
 
 extension Part {
-    /// Removes the feature at `index`, refusing while an extrude or revolve uses it as its sketch.
+    /// Removes the feature at `index`, refusing while an extrude, revolve, sweep or loft uses it as a sketch.
     mutating func removeFeature(at index: Int) throws(ToolError) -> Feature {
         let name = features[index].name
         if case .sketch = features[index].kind {
-            let users = features.filter { $0.kind.sketchReference == name }.map(\.name)
+            let users = features.filter { $0.kind.sketchReferences.contains(name) }.map(\.name)
             guard users.isEmpty else {
                 throw ToolError(
                     "Nothing changed, because \(name) is used by \(users.joined(separator: ", ")). Delete or change "

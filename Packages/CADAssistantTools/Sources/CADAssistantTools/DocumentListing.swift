@@ -84,6 +84,10 @@ public enum DocumentListing {
             return extrudeSummary(extrude) + arrow
         case .revolve(let revolve):
             return revolveSummary(revolve) + arrow
+        case .sweep(let sweep):
+            return sweepSummary(sweep) + arrow
+        case .loft(let loft):
+            return loftSummary(loft) + arrow
         case .pattern(let pattern):
             let count = Format.operand(pattern.count)
             return switch pattern.layout {

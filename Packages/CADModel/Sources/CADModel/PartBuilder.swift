@@ -191,6 +191,10 @@ struct PartBuilder<Kernel: GeometryKernel> {
             try buildExtrude(extrude, newBody: newBody, feature: feature.name)
         case .revolve(let revolve):
             try buildRevolve(revolve, newBody: newBody, feature: feature.name)
+        case .sweep(let sweep):
+            try buildSweep(sweep, newBody: newBody, feature: feature.name)
+        case .loft(let loft):
+            try buildLoft(loft, newBody: newBody, feature: feature.name)
         }
     }
 

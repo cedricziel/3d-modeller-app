@@ -228,6 +228,36 @@ final class FakeKernel: GeometryKernel {
         return FakeBody(volume: angleDegrees, topology: Self.sides(curves, feature))
     }
 
+    /// Records the regions, the path and the curve names; each curve becomes a side face.
+    func sweep(_ profile: SketchProfile, along path: [PathSegment], feature: String) throws -> FakeBody {
+        func text(_ v: SIMD3<Double>) -> String {
+            "(\(Scalar.number(v.x)),\(Scalar.number(v.y)),\(Scalar.number(v.z)))"
+        }
+        let segments = path.map { segment in
+            switch segment {
+            case .line(let a, let b): "line \(text(a))-\(text(b))"
+            case .arc(let a, let m, let b): "arc \(text(a))-\(text(m))-\(text(b))"
+            case .circle(let c, let n, let r): "circle \(text(c)) \(text(n)) r\(Scalar.number(r))"
+            }
+        }
+        let curves = profile.regions.flatMap { $0.outer + $0.holes.flatMap(\.self) }.map(\.entity)
+        record(
+            "sweep \(profile.regions.count) regions along \(segments.joined(separator: ", ")) as \(feature): "
+                + curves.joined(separator: ", "))
+        return FakeBody(volume: Double(path.count), topology: Self.sides(curves, feature))
+    }
+
+    /// Records each section's curve names; the first section's curves become side faces.
+    func loft(_ sections: [SketchProfile], ruled: Bool, feature: String) throws -> FakeBody {
+        let curves = sections.map { section in
+            section.regions.flatMap { $0.outer + $0.holes.flatMap(\.self) }.map(\.entity)
+        }
+        record(
+            "loft \(ruled ? "ruled" : "smooth") through "
+                + curves.map { $0.joined(separator: ", ") }.joined(separator: " | ") + " as \(feature)")
+        return FakeBody(volume: Double(sections.count), topology: Self.sides(curves[0], feature))
+    }
+
     private static func sides(_ curves: [String], _ feature: String) -> BodyTopology {
         BodyTopology(
             faces: curves.map {

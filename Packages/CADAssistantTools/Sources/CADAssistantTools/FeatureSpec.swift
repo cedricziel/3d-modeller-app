@@ -88,6 +88,8 @@ struct FeatureSpec: Equatable {
         case .sketch: type = "sketch"
         case .extrude(let extrude): setExtrude(extrude)
         case .revolve(let revolve): setRevolve(revolve)
+        case .sweep: type = "sweep"
+        case .loft: type = "loft"
         case .pattern(let pattern): setPattern(pattern)
         case .mirror(let mirror): setMirror(mirror)
         case .hole(let hole): setHole(hole)

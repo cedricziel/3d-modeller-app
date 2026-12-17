@@ -6,13 +6,14 @@ extension FeatureKind: Codable {
         case placement, operation, target, tools, body, edges, faces, distance, thickness
         case plane, entities, constraints, sketch, regions, extent, reversed, axis, angle
         case count, layout, direction, spacing, origin, positions, diameter, head, face, fileName, data
+        case path, sections, ruled
     }
 
     private enum LayoutName: String, Codable { case linear, circular }
 
     private enum KindName: String, Codable {
         case box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, sketch, extrude, revolve
-        case pattern, mirror, hole, stepImport
+        case pattern, mirror, hole, stepImport, sweep, loft
     }
 
     public init(from decoder: any Decoder) throws {
@@ -117,6 +118,21 @@ extension FeatureKind: Codable {
                     angle: try container.decodeIfPresent(Scalar.self, forKey: .angle) ?? 360,
                     operation: try container.decodeIfPresent(SolidOperation.self, forKey: .operation) ?? .newBody))
             return
+        case .sweep:
+            self = .sweep(
+                SweepFeature(
+                    sketch: try container.decode(String.self, forKey: .sketch),
+                    regions: try container.decodeIfPresent([String].self, forKey: .regions) ?? [],
+                    path: try container.decode(SweepPath.self, forKey: .path),
+                    operation: try container.decodeIfPresent(SolidOperation.self, forKey: .operation) ?? .newBody))
+            return
+        case .loft:
+            self = .loft(
+                LoftFeature(
+                    sections: try container.decode([LoftSection].self, forKey: .sections),
+                    ruled: try container.decodeIfPresent(Bool.self, forKey: .ruled) ?? false,
+                    operation: try container.decodeIfPresent(SolidOperation.self, forKey: .operation) ?? .newBody))
+            return
         case .box:
             shape = .box(width: try scalar(.width), depth: try scalar(.depth), height: try scalar(.height))
         case .cylinder:
@@ -214,6 +230,17 @@ extension FeatureKind: Codable {
             try container.encode(revolve.axis, forKey: .axis)
             try container.encode(revolve.angle, forKey: .angle)
             try container.encode(revolve.operation, forKey: .operation)
+        case .sweep(let sweep):
+            try container.encode(KindName.sweep, forKey: .type)
+            try container.encode(sweep.sketch, forKey: .sketch)
+            try container.encode(sweep.regions, forKey: .regions)
+            try container.encode(sweep.path, forKey: .path)
+            try container.encode(sweep.operation, forKey: .operation)
+        case .loft(let loft):
+            try container.encode(KindName.loft, forKey: .type)
+            try container.encode(loft.sections, forKey: .sections)
+            try container.encode(loft.ruled, forKey: .ruled)
+            try container.encode(loft.operation, forKey: .operation)
         case .primitive(let primitive):
             try container.encode(primitive.placement, forKey: .placement)
             try container.encode(primitive.operation, forKey: .operation)
@@ -312,6 +339,33 @@ extension HoleHead: Codable {
             try container.encode(Kind.countersink, forKey: .kind)
             try container.encode(diameter, forKey: .diameter)
             try container.encode(angle, forKey: .angle)
+        }
+    }
+}
+
+extension SweepPath: Codable {
+    private enum CodingKeys: String, CodingKey { case sketch, entities, body, edges }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let body = try container.decodeIfPresent(String.self, forKey: .body) {
+            self = .edges(body: body, edges: try container.decode([GeometryReference].self, forKey: .edges))
+        } else {
+            self = .sketch(
+                try container.decode(String.self, forKey: .sketch),
+                entities: try container.decodeIfPresent([String].self, forKey: .entities) ?? [])
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .sketch(let sketch, let entities):
+            try container.encode(sketch, forKey: .sketch)
+            try container.encode(entities, forKey: .entities)
+        case .edges(let body, let edges):
+            try container.encode(body, forKey: .body)
+            try container.encode(edges, forKey: .edges)
         }
     }
 }
