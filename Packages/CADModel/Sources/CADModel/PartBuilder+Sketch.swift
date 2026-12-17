@@ -71,13 +71,13 @@ extension PartBuilder {
             solid, into: target, revolve.operation, newBody: newBody, frame: sketch.frame.transform, feature: feature)
     }
 
-    private func sketch(named name: String) throws(Stop) -> SketchResult {
+    func sketch(named name: String) throws(Stop) -> SketchResult {
         if let sketch = sketches[name] { return sketch }
         if let root = unavailableSketches[name] { throw .skipped(dependsOn: root) }
         throw .failed(.sketch("no sketch named '\(name)' comes before this feature"))
     }
 
-    private func profile(of sketch: SketchResult, selecting regions: [String]) throws(Stop) -> SketchProfile {
+    func profile(of sketch: SketchResult, selecting regions: [String]) throws(Stop) -> SketchProfile {
         do throws(FeatureError) {
             let regions = try sketch.profiles.regions(selecting: regions).map { region in
                 SketchRegion(

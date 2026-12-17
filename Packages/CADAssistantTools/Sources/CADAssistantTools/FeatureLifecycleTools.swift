@@ -111,9 +111,10 @@ extension CADSession {
                 kind.renameFeatureReferences(feature.name, to: newName)
                 guard kind != other.kind else { continue }
                 document.parts[location.part].features[index].kind = kind
-                if kind.sketchReference != other.kind.sketchReference, let sketch = kind.sketchReference {
-                    notes.append(
-                        "\(other.name) now uses sketch \(sketch) (was \(other.kind.sketchReference ?? "none"))")
+                if kind.sketchReferences != other.kind.sketchReferences {
+                    let now = kind.sketchReferences.joined(separator: ", ")
+                    let was = other.kind.sketchReferences.joined(separator: ", ")
+                    notes.append("\(other.name) now uses sketch \(now) (was \(was))")
                 }
                 let changed = zip(kind.geometryReferences, other.kind.geometryReferences).filter { $0 != $1 }
                 if !changed.isEmpty {

@@ -187,6 +187,21 @@ struct FakeKernel: GeometryKernel {
         return body(volume: edge * edge * edge, size: SIMD3(repeating: edge), at: placement)
     }
 
+    /// A body as big as the profile with a side face per curve; the volume is the number of path curves.
+    func sweep(_ profile: SketchProfile, along path: [PathSegment], feature: String) throws -> FakeBody {
+        let faces = profile.regions.flatMap { $0.outer + $0.holes.flatMap(\.self) }.map {
+            FaceDescriptor(names: ["\(feature).side[\($0.entity)]"], surface: .plane, centroid: .zero, area: 1)
+        }
+        var body = FakeBody(volume: Double(path.count), boundsMin: .zero, boundsMax: SIMD3(1, 1, 1))
+        body.topology = BodyTopology(faces: faces, edges: [])
+        return body
+    }
+
+    /// A unit body whose volume is the number of sections.
+    func loft(_ sections: [SketchProfile], ruled: Bool, feature: String) throws -> FakeBody {
+        FakeBody(volume: Double(sections.count), boundsMin: .zero, boundsMax: SIMD3(1, 1, 1))
+    }
+
     func topology(of body: FakeBody) throws -> BodyTopology {
         body.topology
     }

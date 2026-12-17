@@ -51,6 +51,10 @@ extension FeatureKind {
             [extrude.operation.targetBody, extrude.extent.referenceBody].compactMap(\.self)
         case .revolve(let revolve):
             [revolve.operation.targetBody, revolve.axis.referenceBody].compactMap(\.self)
+        case .sweep(let sweep):
+            [sweep.operation.targetBody, sweep.path.referenceBody].compactMap(\.self)
+        case .loft(let loft):
+            [loft.operation.targetBody].compactMap(\.self)
         }
     }
 
@@ -77,6 +81,13 @@ extension FeatureKind {
             revolve.operation = revolve.operation.renamingBody(rename)
             if case .edge(let body, let edge) = revolve.axis { revolve.axis = .edge(body: rename(body), edge: edge) }
             self = .revolve(revolve)
+        case .sweep(var sweep):
+            sweep.operation = sweep.operation.renamingBody(rename)
+            if case .edges(let body, let edges) = sweep.path { sweep.path = .edges(body: rename(body), edges: edges) }
+            self = .sweep(sweep)
+        case .loft(var loft):
+            loft.operation = loft.operation.renamingBody(rename)
+            self = .loft(loft)
         case .boolean(var boolean):
             boolean.target = rename(boolean.target)
             boolean.tools = boolean.tools.map(rename)

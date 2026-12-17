@@ -57,6 +57,27 @@ extension DocumentListing {
         return text + " about \(axis) \(Format.operand(revolve.angle))°" + operationText(revolve.operation)
     }
 
+    static func sweepSummary(_ sweep: SweepFeature) -> String {
+        var text = "sweep \(sweep.sketch)"
+        if !sweep.regions.isEmpty { text += " regions \(sweep.regions.joined(separator: ", "))" }
+        switch sweep.path {
+        case .sketch(let sketch, let entities):
+            text += " along \(sketch)" + (entities.isEmpty ? "" : " \(entities.joined(separator: ", "))")
+        case .edges(let body, let edges):
+            text += " along \(DocumentListing.references(edges)) of \(body)"
+        }
+        return text + operationText(sweep.operation)
+    }
+
+    static func loftSummary(_ loft: LoftFeature) -> String {
+        let sections = loft.sections.map { section in
+            section.regions.isEmpty
+                ? section.sketch : "\(section.sketch) regions \(section.regions.joined(separator: ", "))"
+        }
+        return "loft \(sections.joined(separator: " → "))" + (loft.ruled ? " ruled" : "")
+            + operationText(loft.operation)
+    }
+
     static func operationText(_ operation: SolidOperation) -> String {
         switch operation {
         case .newBody: ""

@@ -25,6 +25,8 @@ extension FeatureKind {
         case .sketch: "Sketch"
         case .extrude: "Extrude"
         case .revolve: "Revolve"
+        case .sweep: "Sweep"
+        case .loft: "Loft"
         case .pattern: "Pattern"
         case .mirror: "Mirror"
         case .hole: "Hole"
@@ -50,6 +52,8 @@ extension FeatureKind {
         case .sketch: "pencil.and.outline"
         case .extrude: "arrow.up.square"
         case .revolve: "arrow.triangle.2.circlepath"
+        case .sweep: "point.topleft.down.to.point.bottomright.curvepath"
+        case .loft: "square.stack.3d.up"
         case .pattern: "square.grid.3x1.below.line.grid.1x2"
         case .mirror: "arrow.left.and.right.righttriangle.left.righttriangle.right"
         case .hole: "circle.dotted"
@@ -108,6 +112,28 @@ extension FeatureKind {
                 FeatureProperty(label: "Axis", value: revolve.axis.label),
                 FeatureProperty(label: "Angle", value: "\(revolve.angle)°"),
                 FeatureProperty(label: "Operation", value: revolve.operation.label),
+            ]
+        case .sweep(let sweep):
+            let path =
+                switch sweep.path {
+                case .sketch(let sketch, let entities):
+                    entities.isEmpty ? sketch : "\(sketch): \(entities.joined(separator: ", "))"
+                case .edges(let body, let edges): "\(edges.label) of \(body)"
+                }
+            return [
+                FeatureProperty(label: "Sketch", value: sweep.sketch),
+                FeatureProperty(label: "Regions", value: sweep.regions.regionsLabel),
+                FeatureProperty(label: "Path", value: path),
+                FeatureProperty(label: "Operation", value: sweep.operation.label),
+            ]
+        case .loft(let loft):
+            let sections = loft.sections.map { section in
+                section.regions.isEmpty ? section.sketch : "\(section.sketch) (\(section.regions.regionsLabel))"
+            }
+            return [
+                FeatureProperty(label: "Sections", value: sections.joined(separator: " → ")),
+                FeatureProperty(label: "Surface", value: loft.ruled ? "Ruled" : "Smooth"),
+                FeatureProperty(label: "Operation", value: loft.operation.label),
             ]
         case .pattern(let pattern):
             let layout: [FeatureProperty] =

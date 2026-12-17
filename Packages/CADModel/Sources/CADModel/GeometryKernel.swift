@@ -36,6 +36,12 @@ public protocol GeometryKernel: Sendable {
     /// Every solid in STEP data, in millimetres, as one placed body; faces are named `<feature>.face[<n>]` in file
     /// order.
     func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> Body
+    /// Sweeps the profile along the path, whose curves run end to end from the profile, keeping the profile's angle
+    /// to the path and mitring corners. Faces are named like an extrude's; `<feature>.end` is where the path stops.
+    func sweep(_ profile: SketchProfile, along path: [PathSegment], feature: String) throws -> Body
+    /// Lofts through the sections in order, one region each; faces `<feature>.start` and `<feature>.end` lie in the
+    /// first and last section, `<feature>.side[<curve name>]` is named after the first section's curves.
+    func loft(_ sections: [SketchProfile], ruled: Bool, feature: String) throws -> Body
     func topology(of body: Body) throws -> BodyTopology
     func metrics(of body: Body) throws -> BodyMetrics
     func mesh(of body: Body) throws -> BodyMesh

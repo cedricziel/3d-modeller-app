@@ -100,6 +100,21 @@ public struct OCCTGeometryKernel: GeometryKernel {
             feature: feature)
     }
 
+    public func sweep(_ profile: SketchProfile, along path: [PathSegment], feature: String) throws -> Solid {
+        let curves = path.map { segment -> PathCurve in
+            switch segment {
+            case .line(let start, let end): .line(start, end)
+            case .arc(let start, let mid, let end): .arc(start: start, mid: mid, end: end)
+            case .circle(let center, let normal, let radius): .circle(center: center, normal: normal, radius: radius)
+            }
+        }
+        return try Kernel.sweep(Profile(profile), along: curves, feature: feature)
+    }
+
+    public func loft(_ sections: [SketchProfile], ruled: Bool, feature: String) throws -> Solid {
+        try Kernel.loft(sections.map(Profile.init), ruled: ruled, feature: feature)
+    }
+
     public func topology(of body: Solid) throws -> BodyTopology {
         let topology = try Kernel.topology(of: body)
         return BodyTopology(

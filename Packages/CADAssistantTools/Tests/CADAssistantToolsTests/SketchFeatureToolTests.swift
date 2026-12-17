@@ -189,7 +189,7 @@ struct SketchFeatureToolTests {
         let harness = Harness(document)
         let result = try await harness.call("rename_feature", ["feature": "Sketch1", "new_name": "Base"])
         #expect(result.success, "\(result.message)")
-        #expect(harness.document.parts[0].features[2].kind.sketchReference == "Base")
+        #expect(harness.document.parts[0].features[2].kind.sketchReferences == ["Base"])
         #expect(
             harness.document.parts[0].features[3].kind.geometryReferences == [
                 .name("edge(Pad.side[Base.line1], Pad.end)")

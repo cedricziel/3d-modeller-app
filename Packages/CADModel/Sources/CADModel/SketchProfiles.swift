@@ -8,6 +8,27 @@ public enum SketchCurveGeometry: Sendable, Hashable {
     case arc(center: SIMD2<Double>, radius: Double, start: SIMD2<Double>, mid: SIMD2<Double>, end: SIMD2<Double>)
     case circle(center: SIMD2<Double>, radius: Double)
 
+    /// The curve a line, arc (counter-clockwise from its start angle) or circle entity draws; nil for a point.
+    init?(_ geometry: SketchEntityGeometry) {
+        switch geometry {
+        case .point:
+            return nil
+        case let .line(start, end):
+            self = .line(start.simd, end.simd)
+        case let .circle(center, radius):
+            self = .circle(center: center.simd, radius: radius)
+        case let .arc(center, radius, startAngle, endAngle):
+            let (from, to) = (
+                startAngle * .pi / 180, SketchProfiles.counterClockwiseEnd(startAngle, endAngle) * .pi / 180
+            )
+            func point(_ angle: Double) -> SIMD2<Double> {
+                center.simd + radius * SIMD2(cos(angle), sin(angle))
+            }
+            self = .arc(
+                center: center.simd, radius: radius, start: point(from), mid: point((from + to) / 2), end: point(to))
+        }
+    }
+
     public var start: SIMD2<Double> {
         switch self {
         case let .line(start, _), let .arc(_, _, start, _, _): start
@@ -100,32 +121,12 @@ public struct SketchProfiles: Sendable, Equatable {
         entityNames = Set(entities.map(\.name))
         var graph = Graph()
         for entity in entities where !entity.construction {
-            switch entity.geometry {
-            case .point:
-                continue
-            case let .circle(center, radius):
+            guard let curve = SketchCurveGeometry(entity.geometry) else { continue }
+            if case .circle = curve {
                 loops.append(
-                    SketchLoop(
-                        curves: [
-                            SketchCurve(entity: entity.name, geometry: .circle(center: center.simd, radius: radius))
-                        ],
-                        depth: 0, area: 0
-                    )
-                )
-            case let .line(start, end):
-                graph.add(entity.name, .line(start.simd, end.simd))
-            case let .arc(center, radius, startAngle, endAngle):
-                let (from, to) = (startAngle * .pi / 180, Self.counterClockwiseEnd(startAngle, endAngle) * .pi / 180)
-                func point(_ angle: Double) -> SIMD2<Double> {
-                    center.simd + radius * SIMD2(cos(angle), sin(angle))
-                }
-                graph.add(
-                    entity.name,
-                    .arc(
-                        center: center.simd, radius: radius, start: point(from), mid: point((from + to) / 2),
-                        end: point(to)
-                    )
-                )
+                    SketchLoop(curves: [SketchCurve(entity: entity.name, geometry: curve)], depth: 0, area: 0))
+            } else {
+                graph.add(entity.name, curve)
             }
         }
         openEnds = graph.openEnds

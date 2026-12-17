@@ -86,6 +86,8 @@ extension FeatureKind {
             case .throughAll, .upToFace: []
             }
         case .revolve(let revolve): [("angle", revolve.angle)]
+        case .sweep: Self.filterFields("path.edges", geometryReferences)
+        case .loft: []
         case .pattern(let pattern):
             switch pattern.layout {
             case .linear(let direction, let spacing):
