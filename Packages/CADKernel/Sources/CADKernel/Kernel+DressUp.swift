@@ -97,6 +97,6 @@ extension Kernel {
         let names = Naming.carry(
             [.init(shape: input.shape, names: input.faceNames)], into: result, history: history, feature: feature,
             edges: edges, generatedFromEdge: generatedFromEdge, generatedFromFace: generatedFromFace)
-        return Solid(shape: result, faceNames: names)
+        return Solid(shape: result, faceNames: names, palette: input.palette)
     }
 }

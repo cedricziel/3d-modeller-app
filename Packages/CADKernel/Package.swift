@@ -20,7 +20,7 @@ let package = Package(
         ),
         .testTarget(
             name: "CADKernelTests",
-            dependencies: ["CADKernel"]
+            dependencies: ["CADKernel", .product(name: "OCCTSwift", package: "OCCTSwift")]
         ),
     ]
 )

@@ -22,7 +22,8 @@ extension Kernel {
             let names = Naming.carry(
                 [.init(shape: target.shape, names: target.faceNames), .init(shape: tool.shape, names: tool.faceNames)],
                 into: result, history: history, feature: feature)
-            return Solid(shape: result, faceNames: names)
+            let palette = target.palette.merging(tool.palette) { first, _ in first }
+            return Solid(shape: result, faceNames: names, palette: palette)
         }
     }
 
@@ -32,7 +33,8 @@ extension Kernel {
                 Solid(
                     shape: piece,
                     faceNames: Naming.fillGaps(
-                        Naming.names(of: piece, in: solid.shape, names: solid.faceNames), feature: "Solid"))
+                        Naming.names(of: piece, in: solid.shape, names: solid.faceNames), feature: "Solid"),
+                    palette: solid.palette)
             }
         }
     }

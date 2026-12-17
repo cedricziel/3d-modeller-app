@@ -49,6 +49,13 @@ public struct STEPContents: @unchecked Sendable {
     public let namedColors: [String: SIMD3<Double>]
 }
 
+/// A STEP file's solids as one shape, with the colour of each face where the file gives one.
+private struct ImportedSTEP: @unchecked Sendable {
+    let shape: Shape
+    /// In the order of `shape.subShapes(ofType: .face)`; empty when the file has no colours.
+    let faceColors: [SIMD3<Double>?]
+}
+
 extension Kernel {
     /// Writes the products with their names and colours, in millimetres. Without occurrences each product is a free
     /// shape; otherwise one assembly named `name` places them, and each product's geometry is written once.
@@ -125,20 +132,26 @@ extension Kernel {
     }
 
     /// Every solid in STEP data as one body, scaled to millimetres from the file's own unit and then placed. Its faces
-    /// are named `<feature>.face[<n>]` in file order.
+    /// are named `<feature>.face[<n>]` in file order, and keep the colours the file gives them: a face's own colour,
+    /// else its solid's, else the colour of the product or occurrence that holds the solid.
     public static func importSTEP(_ data: Data, placement: Placement = .identity, feature: String = "Import") throws
         -> Solid
     {
         try validate(placement)
-        let shape = try importedShape(data)
-        return try OCCTSerial.withLock { Solid(shape: try placed(shape, placement), feature: feature) }
+        let imported = try importedSTEP(data)
+        return try OCCTSerial.withLock {
+            let palette = imported.faceColors.enumerated().reduce(into: [String: SIMD3<Double>]()) {
+                if let color = $1.element { $0["\(feature).face[\($1.offset)]"] = color }
+            }
+            return Solid(shape: try placed(imported.shape, placement), feature: feature, palette: palette)
+        }
     }
 
     /// The last few imports, because every rebuild replays them and parsing STEP is slow.
-    private static let importCache = Mutex<[(data: Data, shape: Shape)]>([])
+    private static let importCache = Mutex<[(data: Data, imported: ImportedSTEP)]>([])
 
-    private static func importedShape(_ data: Data) throws -> Shape {
-        if let shape = importCache.withLock({ $0.first { $0.data == data }?.shape }) { return shape }
+    private static func importedSTEP(_ data: Data) throws -> ImportedSTEP {
+        if let cached = importCache.withLock({ $0.first { $0.data == data }?.imported }) { return cached }
         let url = FileManager.default.temporaryDirectory.appending(path: "cadkernel-import-\(UUID().uuidString).step")
         do {
             try data.write(to: url)
@@ -146,24 +159,50 @@ extension Kernel {
             throw KernelError.operationFailed("read the STEP data")
         }
         defer { try? FileManager.default.removeItem(at: url) }
-        let shape = try OCCTSerial.withLock {
-            let solids: [Shape]
+        let imported = try OCCTSerial.withLock { try readImport(url) }
+        importCache.withLock { cache in
+            cache.insert((data, imported), at: 0)
+            cache = Array(cache.prefix(4))
+        }
+        return imported
+    }
+
+    /// The solids of the file as one shape, with the colours read through XDE. A file XDE cannot read, or that has
+    /// no solid in its product structure, falls back to the plain reader and no colours.
+    private static func readImport(_ url: URL) throws -> ImportedSTEP {
+        var solids: [Shape] = []
+        var colors: [SIMD3<Double>?] = []
+        if let document = try? Document.loadSTEP(from: url) {
+            for root in document.rootNodes {
+                for solid in root.shape?.solids ?? [] {
+                    solids.append(solid)
+                    let own = color(of: solid, in: document)
+                    colors += solid.subShapes(ofType: .face).map { color(of: $0, in: document) ?? own }
+                }
+            }
+        }
+        if solids.isEmpty {
             do {
                 solids = try Shape.loadSTEP(from: url, unitInMeters: 0.001).solids
             } catch {
                 throw KernelError.operationFailed("read the STEP data")
             }
-            guard !solids.isEmpty else { throw KernelError.operationFailed("find a solid in the STEP data") }
-            guard let shape = solids.count == 1 ? solids[0] : Shape.compound(solids) else {
-                throw KernelError.operationFailed("combine the solids of the STEP data")
-            }
-            return shape
         }
-        importCache.withLock { cache in
-            cache.insert((data, shape), at: 0)
-            cache = Array(cache.prefix(4))
+        guard !solids.isEmpty else { throw KernelError.operationFailed("find a solid in the STEP data") }
+        guard let shape = solids.count == 1 ? solids[0] : Shape.compound(solids) else {
+            throw KernelError.operationFailed("combine the solids of the STEP data")
         }
-        return shape
+        let faceCount = shape.subShapes(ofType: .face).count
+        return ImportedSTEP(shape: shape, faceColors: colors.count == faceCount ? colors : [])
+    }
+
+    /// The colour the file gives a shape of the document: its own, else the one of the occurrence that places it,
+    /// else its product's.
+    private static func color(of shape: Shape, in document: Document) -> SIMD3<Double>? {
+        if let instance = document.colorToolGetInstanceColor(shape: shape, colorType: 1) {
+            return SIMD3(instance.r, instance.g, instance.b)
+        }
+        return document.shapeColor(shape).map { SIMD3($0.red, $0.green, $0.blue) }
     }
 
     private static func add(_ product: STEPProduct, to document: Document) throws -> Int64 {
