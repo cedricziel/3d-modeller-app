@@ -58,7 +58,8 @@ enum JointArguments {
                 "type": "string",
                 "description": .string(
                     "A planar face (frame z = outward normal) or a cylindrical, conical or toroidal face "
-                        + "(z = its axis), by the part's face name or a filter."),
+                        + "(z = its axis), by the part's face name or a filter in the part's own coordinates "
+                        + "(find_geometry on an instance filters where the instance is placed)."),
             ],
             "edge": [
                 "type": "string",
