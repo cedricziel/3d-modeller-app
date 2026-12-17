@@ -11,6 +11,8 @@ public struct ThreeMFContents: Sendable, Equatable {
         public let openEdgeCount: Int
         /// The display colour of each mesh it places, in order.
         public let colors: [String]
+        /// The display colour of each triangle that has one of its own, in order.
+        public let triangleColors: [String]
     }
 
     public let unit: String?
@@ -39,8 +41,10 @@ public enum ThreeMFReader {
             var points: [SIMD3<Double>] = []
             var openEdges = 0
             var colors: [String] = []
+            var triangleColors: [String] = []
             let triangles = try collector.place(
-                object, transform, into: &points, openEdges: &openEdges, colors: &colors, depth: 0)
+                object, transform, into: &points, openEdges: &openEdges, colors: &colors,
+                triangleColors: &triangleColors, depth: 0)
             guard let first = points.first else { throw ExportError("Build item \(object) has no vertices") }
             let bounds = points.reduce(Bounds(min: first, max: first)) {
                 Bounds(min: simd_min($0.min, $1), max: simd_max($0.max, $1))
@@ -48,7 +52,7 @@ public enum ThreeMFReader {
             items.append(
                 ThreeMFContents.Item(
                     object: object, triangleCount: triangles, bounds: bounds, openEdgeCount: openEdges,
-                    colors: colors))
+                    colors: colors, triangleColors: triangleColors))
         }
         return ThreeMFContents(
             unit: collector.unit, objectNames: collector.objects.values.map(\.name).sorted(),
@@ -62,6 +66,8 @@ private final class ModelCollector: NSObject, XMLParserDelegate {
         var material: Int?
         var vertices: [SIMD3<Double>] = []
         var triangles: [[Int]] = []
+        /// The base material of each triangle, nil where it has none of its own.
+        var triangleMaterials: [Int?] = []
         var components: [(Int, RigidTransform)] = []
     }
 
@@ -89,6 +95,7 @@ private final class ModelCollector: NSObject, XMLParserDelegate {
         case "triangle":
             if let current {
                 objects[current]?.triangles.append(["v1", "v2", "v3"].map { Int(attributes[$0] ?? "") ?? -1 })
+                objects[current]?.triangleMaterials.append(Int(attributes["p1"] ?? ""))
             }
         case "component":
             if let current, let id = Int(attributes["objectid"] ?? "") {
@@ -108,7 +115,7 @@ private final class ModelCollector: NSObject, XMLParserDelegate {
 
     func place(
         _ id: Int, _ transform: RigidTransform, into points: inout [SIMD3<Double>], openEdges: inout Int,
-        colors: inout [String], depth: Int
+        colors: inout [String], triangleColors: inout [String], depth: Int
     ) throws(ExportError) -> Int {
         guard depth < 16, let object = objects[id] else {
             throw ExportError("Object \(id) is missing or nested too deep")
@@ -116,6 +123,9 @@ private final class ModelCollector: NSObject, XMLParserDelegate {
         points += object.vertices.map(transform.point)
         if let material = object.material, !object.triangles.isEmpty {
             colors.append(self.colors.indices.contains(material) ? self.colors[material] : "")
+        }
+        triangleColors += object.triangleMaterials.compactMap { material in
+            material.map { self.colors.indices.contains($0) ? self.colors[$0] : "" }
         }
         var edgeUses: [[Int]: Int] = [:]
         for triangle in object.triangles {
@@ -128,7 +138,7 @@ private final class ModelCollector: NSObject, XMLParserDelegate {
         for (child, local) in object.components {
             triangles += try place(
                 child, transform.composed(with: local), into: &points, openEdges: &openEdges, colors: &colors,
-                depth: depth + 1)
+                triangleColors: &triangleColors, depth: depth + 1)
         }
         return triangles
     }
