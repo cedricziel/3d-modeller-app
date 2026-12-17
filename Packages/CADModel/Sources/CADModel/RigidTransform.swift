@@ -76,6 +76,12 @@ public extension BodyMesh {
 }
 
 extension RigidTransform {
+    /// The transform that undoes this one.
+    public var inverse: RigidTransform {
+        let back = rotation.transpose
+        return RigidTransform(rotation: back, translation: -(back * translation))
+    }
+
     /// `local` expressed in the coordinates this transform maps into.
     public func composed(with local: RigidTransform) -> RigidTransform {
         RigidTransform(rotation: rotation * local.rotation, translation: point(local.translation))

@@ -13,6 +13,9 @@ struct PartBuilder<Kernel: GeometryKernel> {
     let sketchSolver: (any SketchSolving)?
     let parameters: ParameterTable
     private var bodies: [(name: String, body: Kernel.Body)] = []
+    /// Each body's own coordinate frame in part space: where its creating feature put it, moved by transforms.
+    /// Sketches on its faces are laid out in it, so they follow the body.
+    var frames: [String: RigidTransform] = [:]
     private var unavailable: [String: Unavailable] = [:]
     private var names: Set<String> = []
     private var newBodyCount = 0
@@ -104,7 +107,9 @@ struct PartBuilder<Kernel: GeometryKernel> {
         case .primitive(let primitive):
             let target = try primitive.operation.targetBody.map { (name) throws(Stop) in try body(named: name) }
             let solid = try make(primitive.shape, primitive.placement, feature: feature.name)
-            try combine(solid, into: target, primitive.operation, newBody: newBody, feature: feature.name)
+            try combine(
+                solid, into: target, primitive.operation, newBody: newBody,
+                frame: RigidTransform(try resolve(primitive.placement)), feature: feature.name)
         case .boolean(let boolean):
             guard !boolean.tools.isEmpty else { throw .failed(.invalidTools("a boolean needs at least one tool body")) }
             guard !boolean.tools.contains(boolean.target) else {
@@ -129,6 +134,7 @@ struct PartBuilder<Kernel: GeometryKernel> {
             let original = try body(named: transform.body)
             let placement = try resolve(transform.placement)
             store(try kernelCall { try kernel.transform(original, by: placement) }, as: transform.body)
+            frames[transform.body] = RigidTransform(placement).composed(with: frames[transform.body] ?? .identity)
         case .fillet(let fillet):
             let original = try body(named: fillet.body)
             let radius = try value(fillet.radius, "radius")
@@ -164,12 +170,13 @@ struct PartBuilder<Kernel: GeometryKernel> {
     /// Stores a new solid as a new body, or combines it into `target` as the operation says.
     mutating func combine(
         _ solid: Kernel.Body, into target: Kernel.Body?, _ operation: SolidOperation, newBody: String?,
-        feature: String
+        frame: RigidTransform, feature: String
     ) throws(Stop) {
         if let name = operation.targetBody, let target, let boolean = operation.booleanOperation {
             store(try kernelCall { try kernel.boolean(boolean, target, solid, feature: feature) }, as: name)
         } else if let newBody {
             store(solid, as: newBody)
+            frames[newBody] = frame
         }
     }
 

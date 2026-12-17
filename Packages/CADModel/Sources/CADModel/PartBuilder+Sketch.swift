@@ -12,10 +12,12 @@ extension PartBuilder {
             let body = try body(named: bodyName)
             let topology = try kernelCall { try kernel.topology(of: body) }
             let face = try single(reference, .faces, in: topology, role: "the sketch plane")
-            guard let planar = SketchFrame.face(topology.faces[face], offset: offset) else {
+            let bodyFrame = frames[bodyName] ?? .identity
+            let local = topology.transformed(by: bodyFrame.inverse).faces[face]
+            guard let planar = SketchFrame.face(local, offset: offset) else {
                 throw .failed(.sketch("the sketch plane must be a planar face; \(reference) is not planar"))
             }
-            frame = planar
+            frame = planar.transformed(by: bodyFrame)
         }
         let system: SolverSketch
         do throws(FeatureError) {
@@ -46,7 +48,8 @@ extension PartBuilder {
         let target = try extrude.operation.targetBody.map { (name) throws(Stop) in try body(named: name) }
         let (from, to) = try offsets(extrude, frame: sketch.frame, target: target)
         let solid = try kernelCall { try kernel.extrude(profile, from: from, to: to, feature: feature) }
-        try combine(solid, into: target, extrude.operation, newBody: newBody, feature: feature)
+        try combine(
+            solid, into: target, extrude.operation, newBody: newBody, frame: sketch.frame.transform, feature: feature)
     }
 
     mutating func buildRevolve(_ revolve: RevolveFeature, newBody: String?, feature: String) throws(Stop) {
@@ -60,7 +63,8 @@ extension PartBuilder {
             try kernel.revolve(
                 profile, axisOrigin: origin, axisDirection: direction, angleDegrees: angle, feature: feature)
         }
-        try combine(solid, into: target, revolve.operation, newBody: newBody, feature: feature)
+        try combine(
+            solid, into: target, revolve.operation, newBody: newBody, frame: sketch.frame.transform, feature: feature)
     }
 
     private func sketch(named name: String) throws(Stop) -> SketchResult {

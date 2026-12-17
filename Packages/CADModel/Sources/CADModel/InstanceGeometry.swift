@@ -105,7 +105,8 @@ public extension InstanceResult {
 }
 
 public enum GeometryFrame {
-    /// z is the planar face's outward normal or the axis of a cylinder, cone or torus. The origin is the edge's
+    /// z is the planar face's outward normal or the axis of a cylinder, cone or torus, pointing the way of its largest
+    /// component so that it does not depend on how the surface was built. The origin is the edge's
     /// centre (circle) or midpoint, else the planar face's centroid or the centroid projected onto the axis. x runs
     /// along a straight edge, else along the first global axis that is not close to z.
     public static func frame(face: FaceDescriptor, edge: EdgeDescriptor?) throws(ReferenceError) -> Frame {
@@ -122,7 +123,7 @@ public enum GeometryFrame {
             guard let axis = face.axis, simd_length(axis) > 0, let axisOrigin = face.axisOrigin else {
                 throw ReferenceError("\(face.names.first ?? "the face") has no axis")
             }
-            z = simd_normalize(axis)
+            z = canonical(simd_normalize(axis))
             origin = axisOrigin + simd_dot(face.centroid - axisOrigin, z) * z
         case .sphere, .other:
             throw ReferenceError(
@@ -140,6 +141,12 @@ public enum GeometryFrame {
         let axes: [SIMD3<Double>] = [SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)]
         let xAxis = x ?? axes.lazy.compactMap { perpendicular($0, to: z, minimum: 0.1) }.first ?? SIMD3(1, 0, 0)
         return Frame(origin: origin, xAxis: xAxis, yAxis: simd_cross(z, xAxis), zAxis: z)
+    }
+
+    private static func canonical(_ axis: SIMD3<Double>) -> SIMD3<Double> {
+        let largest = max(abs(axis.x), abs(axis.y), abs(axis.z))
+        let leading = [axis.x, axis.y, axis.z].first { abs($0) > largest - 1e-9 } ?? 1
+        return leading < 0 ? -axis : axis
     }
 
     private static func perpendicular(_ v: SIMD3<Double>, to z: SIMD3<Double>, minimum: Double) -> SIMD3<Double>? {

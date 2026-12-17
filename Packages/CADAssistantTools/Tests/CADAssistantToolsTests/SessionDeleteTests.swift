@@ -30,7 +30,7 @@ struct SessionDeleteTests {
 
         #expect(
             message?.hasPrefix(
-                "Nothing changed, because bodies that other features or instances use would no longer exist") == true)
+                "Nothing changed, because bodies that other features, instances or joints use would no longer exist") == true)
         #expect(harness.document == before)
         #expect(harness.commits.isEmpty)
         #expect(await harness.session.deleteFeature(id: UUID()) == "The feature no longer exists.")

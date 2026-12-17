@@ -14,6 +14,17 @@ public struct SketchFrame: Sendable, Hashable {
 
     public var normal: SIMD3<Double> { simd_cross(xAxis, yAxis) }
 
+    /// The frame as a transform from sketch coordinates (x, y, normal) into part space.
+    public var transform: RigidTransform {
+        RigidTransform(rotation: simd_double3x3(columns: (xAxis, yAxis, normal)), translation: origin)
+    }
+
+    /// This frame moved by `transform`.
+    public func transformed(by transform: RigidTransform) -> SketchFrame {
+        SketchFrame(
+            origin: transform.point(origin), xAxis: transform.direction(xAxis), yAxis: transform.direction(yAxis))
+    }
+
     public func point(_ p: SIMD2<Double>) -> SIMD3<Double> { origin + p.x * xAxis + p.y * yAxis }
 
     /// XY: x = X, y = Y, normal +Z. XZ: x = X, y = Z, normal −Y. YZ: x = Y, y = Z, normal +X.
@@ -27,8 +38,9 @@ public struct SketchFrame: Sendable, Hashable {
         return SketchFrame(origin: offset * simd_cross(x, y), xAxis: x, yAxis: y)
     }
 
-    /// The plane of a planar face: the normal points out of the body, the origin is the world origin projected onto
-    /// the plane, x is the first world axis that does not stand (nearly) perpendicular on it, y = normal × x.
+    /// The plane of a planar face: the normal points out of the body, the origin is the coordinate origin projected
+    /// onto the plane, x is the first coordinate axis that does not stand (nearly) perpendicular on it,
+    /// y = normal × x. Give the face in its body's own coordinates so the frame moves with the body.
     public static func face(_ face: FaceDescriptor, offset: Double) -> SketchFrame? {
         guard face.surface == .plane, let normal = face.normal, simd_length(normal) > 0 else { return nil }
         let n = simd_normalize(normal)

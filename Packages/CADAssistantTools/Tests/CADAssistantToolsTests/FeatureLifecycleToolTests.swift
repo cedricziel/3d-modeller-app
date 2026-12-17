@@ -83,7 +83,7 @@ struct FeatureLifecycleToolTests {
 
         #expect(
             message == """
-                Nothing changed, because bodies that other features or instances use would no longer exist: \
+                Nothing changed, because bodies that other features, instances or joints use would no longer exist: \
                 E uses Body3, which C creates; F uses Body3, which C creates. Change or delete those features first, \
                 or suppress the creating feature instead.
                 """

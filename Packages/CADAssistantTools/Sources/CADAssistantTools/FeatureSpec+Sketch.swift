@@ -66,6 +66,10 @@ extension FeatureSpec {
             throw ToolError("'extent' is one of \(Self.extents.joined(separator: ", ")), not '\(extentName)'.")
         }
         let operation = try solidOperation(given: given)
+        if extentName != "distance" {
+            // Symmetric and through-all extrudes run both ways, and up to a face runs toward the face.
+            try given.rejectKeys(["reversed": given.reversed == true], type: "a \(extentName) extrude")
+        }
         let extent: ExtrudeExtent
         switch extentName {
         case "distance", "symmetric":
@@ -92,7 +96,8 @@ extension FeatureSpec {
         }
         return .extrude(
             ExtrudeFeature(
-                sketch: sketch, regions: regions ?? [], extent: extent, reversed: reversed ?? false,
+                sketch: sketch, regions: regions ?? [], extent: extent,
+                reversed: extentName == "distance" && reversed == true,
                 operation: operation))
     }
 

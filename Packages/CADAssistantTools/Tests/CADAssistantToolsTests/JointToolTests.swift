@@ -41,6 +41,29 @@ struct JointToolTests {
         #expect(harness.document.instances[1].placement == .identity)
     }
 
+    @Test("Renumbering bodies keeps a joint side on the same body, and refuses to drop the one it uses")
+    func jointBodyRenumbered() async throws {
+        let harness = try await boxAndLid()
+        _ = try await harness.call(
+            "add_feature", ["part": "Box", "name": "Spare", "type": "box", "width": 10, "depth": 10, "height": 10])
+        _ = try await harness.call(
+            "add_feature", ["part": "Box", "name": "Post", "type": "box", "width": 5, "depth": 5, "height": 50])
+        _ = try await harness.call(
+            "add_joint",
+            [
+                "kind": "fixed", "a": ["instance": "Base", "body": "Body3", "face": "Post.top"],
+                "b": ["instance": "Top", "face": "Cap.bottom"],
+            ])
+
+        let deleted = try await harness.call("delete_feature", ["feature": "Spare"])
+
+        #expect(deleted.success, "\(deleted.message)")
+        #expect(harness.document.joints.first?.a.body == "Body2")
+        #expect(deleted.message.contains("Fixed1 now refers to Body2 (was Body3)"))
+        let refusal = try await harness.refused("delete_feature", ["feature": "Post"])
+        #expect(refusal?.contains("Fixed1 uses Body2, which Post creates") == true)
+    }
+
     @Test("Joints are refused for unknown kinds, instances and faces, one instance twice, and bad names")
     func addJointRefusals() async throws {
         let harness = try await boxAndLid()
