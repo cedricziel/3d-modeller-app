@@ -29,6 +29,8 @@ public final class CADSession {
     /// The running rebuild. Callers share it, and their own cancellation does not stop it; only a rebuild of a
     /// newer document cancels it, so a view that disappears mid-rebuild cannot leave the document unbuilt.
     @ObservationIgnored private var building: (document: CADDocument, task: Task<RebuiltModel, any Error>)?
+    /// The edits of a running batch, which `write` stages here instead of committing.
+    @ObservationIgnored var staged: StagedBatch?
     private nonisolated let snapshot: Mutex<String>
 
     /// Without a sketch solver, sketches fail to build and the features that use them are skipped. Without an
@@ -113,8 +115,8 @@ public final class CADSession {
         return try? await rebuild()
     }
 
-    /// Whether `result` is a rebuild of the current document.
-    public var isResultCurrent: Bool { builtDocument == document }
+    /// Whether `result` is a rebuild of the current document, or during a batch of the edits staged so far.
+    public var isResultCurrent: Bool { builtDocument == (staged?.document ?? document) }
 
     /// The rebuild of the current document, rebuilding first when the latest result is for another document.
     public func currentResult() async -> RebuildResult? {

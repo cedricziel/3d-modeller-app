@@ -8,6 +8,18 @@ public enum CADTools {
             FindGeometryTool(session: session),
             MeasureTool(session: session),
             RenderViewsTool(session: session),
+            GetSketchTool(session: session),
+        ] + writes(session: session) + [
+            BatchTool(session: session),
+            ExportTool(session: session),
+            ListSkillsTool(library: CADSkills.library),
+            GetSkillTool(library: CADSkills.library),
+        ]
+    }
+
+    /// The tools that edit the document, which `batch` can combine.
+    static func writes(session: CADSession) -> [any AssistantTool] {
+        [
             SetParameterTool(session: session),
             AddFeatureTool(session: session),
             EditFeatureTool(session: session),
@@ -16,7 +28,6 @@ public enum CADTools {
             SuppressFeatureTool(session: session),
             AddSketchTool(session: session),
             EditSketchTool(session: session),
-            GetSketchTool(session: session),
             AddPartTool(session: session),
             RenamePartTool(session: session),
             DeletePartTool(session: session),
@@ -28,9 +39,6 @@ public enum CADTools {
             EditJointTool(session: session),
             DeleteJointTool(session: session),
             MoveJointTool(session: session),
-            ExportTool(session: session),
-            ListSkillsTool(library: CADSkills.library),
-            GetSkillTool(library: CADSkills.library),
         ]
     }
 }

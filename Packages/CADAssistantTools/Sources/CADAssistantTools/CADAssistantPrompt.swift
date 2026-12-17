@@ -12,7 +12,7 @@ public enum CADAssistantPrompt {
         - Parameters are named values. Any numeric field accepts a number or an expression over parameters, such as \
         "width / 2" or "(t + 1) * 2". Put dimensions the user may want to change into parameters. When you add or \
         change more than one, set several parameters in one set_parameter call with a 'parameters' list: it is one \
-        undo step and costs far fewer tokens than a call per parameter.
+        undo step and costs far fewer tokens than a call per parameter. Likewise, when you already know several         edits that belong together, run them with batch as one undo step and one rebuild (see the batch skill).
         - A document has parts; each part has an ordered feature tree that is replayed on every change.
         - Features: solids (box, cylinder, sphere, cone, torus), boolean (union, subtract, intersect of bodies), \
         transform (move or rotate a body), fillet, chamfer and shell, which change a body's edges or faces, and \
