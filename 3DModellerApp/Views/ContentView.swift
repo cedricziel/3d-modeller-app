@@ -56,7 +56,7 @@ struct ContentView: View {
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    ModelStatisticsView(result: session.result)
+                    ModelStatisticsView(result: driver.preview ?? session.result, content: viewportContent)
                         .padding()
                 }
         }
