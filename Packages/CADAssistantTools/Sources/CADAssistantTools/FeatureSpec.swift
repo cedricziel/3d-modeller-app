@@ -183,7 +183,7 @@ struct FeatureSpec: Equatable {
         if let referenceBody { merged.referenceBody = referenceBody }
         if let layout { merged.layout = layout }
         if !direction.isEmpty { merged.direction = direction }
-        if !origin.isEmpty { merged.origin = origin }
+        merged.origin.merge(origin) { $1 }
         if let plane { (merged.plane, merged.face, merged.referenceBody) = (plane, nil, nil) }
         if face != nil { merged.plane = nil }
         return merged
@@ -369,7 +369,9 @@ extension ToolSchemas {
                     """,
                 schema: vector.objectValue ?? [:]),
             .custom(
-                "origin", description: "circular pattern: a point on the axis, in mm; the origin by default.",
+                "origin",
+                description: "circular pattern: a point on the axis, in mm; the origin by default. An edit changes "
+                    + "only the coordinates it gives.",
                 schema: vector.objectValue ?? [:]),
             .enumParameter(
                 "plane",

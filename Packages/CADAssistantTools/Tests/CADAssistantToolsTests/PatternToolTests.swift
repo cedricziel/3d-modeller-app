@@ -67,6 +67,25 @@ struct PatternToolTests {
                     MirrorFeature(body: "Body1", plane: .face(body: "Body1", face: .name("Base.top"), offset: 2))))
     }
 
+    @Test("An edit to part of a circular pattern's origin keeps the other coordinates")
+    func partialOriginEdit() async throws {
+        let harness = try await harnessWithBase()
+        _ = try await harness.call(
+            "add_feature",
+            ["name": "Ring", "type": "pattern", "layout": "circular", "body": "Body1", "count": 4,
+             "origin": ["x": 5, "y": 7]])
+
+        let edited = try await harness.call("edit_feature", ["feature": "Ring", "origin": ["y": 9]])
+
+        #expect(edited.success)
+        #expect(
+            harness.document.parts[0].features[1].kind
+                == .pattern(
+                    PatternFeature(
+                        body: "Body1", layout: .circular(origin: Vector3(5, 9), axis: Vector3(0, 0, 1), angle: 360),
+                        count: 4)))
+    }
+
     @Test("Missing and misplaced pattern and mirror arguments are refused")
     func refusals() async throws {
         let harness = try await harnessWithBase()
@@ -86,6 +105,10 @@ struct PatternToolTests {
         #expect(
             try await harness.refused("add_feature", ["type": "mirror", "body": "Body1"])
                 == "A mirror needs 'plane' (XY, XZ, YZ) or 'face', a planar face name.")
+        #expect(
+            try await harness.refused(
+                "add_feature", ["type": "mirror", "body": "Body1", "plane": "XY", "referenceBody": "Body1"])
+                == "A mirror across a base plane does not take 'referenceBody'.")
         #expect(
             try await harness.refused("add_feature", ["type": "mirror", "body": "Body1", "plane": "XW"])
                 == "'plane' is one of XY, XZ, YZ, not 'XW'.")

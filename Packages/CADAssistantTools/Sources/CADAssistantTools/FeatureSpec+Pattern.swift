@@ -89,6 +89,7 @@ extension FeatureSpec {
             throw ToolError("A mirror takes 'plane' or 'face', not both.")
         }
         if let plane {
+            try given.rejectKeys(["referenceBody": given.referenceBody != nil], type: "a mirror across a base plane")
             guard let base = SketchBasePlane(rawValue: plane.uppercased()) else {
                 throw ToolError("'plane' is one of \(Self.basePlanes.joined(separator: ", ")), not '\(plane)'.")
             }
