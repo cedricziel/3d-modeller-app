@@ -14,11 +14,12 @@ public struct RenderViewsTool: AssistantTool {
     public let description = """
         Renders the rebuilt model and returns the pictures: iso (seen from +X −Y +Z), top (down −Z), front (the −Y \
         side) and right (the +X side), each 512 × 512 px, flat shaded with dark feature edges, each body in its \
-        appearance's colour or else its own palette colour. When the document has instances it shows the assembly, \
-        each instance in its colour; show: parts \
-        shows the parts' own bodies instead. Each view is framed on its own; its caption gives the mm per pixel. Use it to check the shape after \
-        bigger changes; it costs about 350 input tokens per view, now and on every later turn, so ask only for the \
-        views you need.
+        appearance's colour or else its own palette colour, except faces that carry a colour of their own (from an \
+        imported STEP file), which show it. When the document has instances it shows the assembly, each instance in \
+        its colour; show: parts shows the parts' own bodies instead. Each view is framed on its own; its caption \
+        gives the mm per pixel. Use it to check the shape after bigger changes; it costs about 350 input tokens per \
+        view, now and on every later turn, so ask only for the views you \
+        need.
         """
 
     public var parameters: [ToolParameter] {
@@ -91,7 +92,7 @@ public struct ViewRendering: Sendable {
     }
 
     /// The assembly's instances or the parts' bodies that have a mesh, each in its appearance's colour, else coloured
-    /// from the palette in order.
+    /// from the palette in order; faces with a stored colour (`BodyMesh.colorRuns`) keep it.
     static func render(
         _ result: RebuildResult, views: [ViewDirection], content: RenderContent = .parts,
         partNames: [UUID: String] = [:]
