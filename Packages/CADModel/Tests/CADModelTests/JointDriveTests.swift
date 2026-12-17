@@ -176,7 +176,34 @@ struct JointDriveTests {
 
     @Test("A free hinge resting a hair below its minimum reads as the minimum, not a full turn above it")
     func measuredAngleSnapsToMinimum() async throws {
-        let turn = simd_double3x3(simd_quatd(angle: -1e-12, axis: SIMD3(0, 0, 1)))
+        let hinge = try await hinge(resting: -1e-12, limits: JointLimits(min: 0, max: 110))
+        let value = try #require(hinge.value)
+
+        #expect(abs(value) < 1e-6)
+        #expect(hinge.isOutsideLimits == false)
+    }
+
+    @Test(
+        "A free hinge reads its turn in the window its limits suggest",
+        arguments: [
+            (limits: JointLimits(min: 0, max: 90), pose: -5.0, reading: -5.0),
+            (limits: JointLimits(min: -170, max: 170), pose: -175.0, reading: -175.0),
+            (limits: JointLimits(min: -170, max: 170), pose: 175.0, reading: 175.0),
+            (limits: JointLimits(min: 90, max: 270), pose: 280.0, reading: 280.0),
+            (limits: JointLimits(min: 0), pose: 200.0, reading: 200.0),
+            (limits: JointLimits(min: 0), pose: -1e-9, reading: -1e-9),
+            (limits: JointLimits(max: 0), pose: 1e-9, reading: 1e-9),
+            (limits: JointLimits(max: 0), pose: 90.0, reading: -270.0),
+            (limits: nil, pose: 190.0, reading: -170.0),
+        ] as [(limits: JointLimits?, pose: Double, reading: Double)])
+    func measuredAngleWindow(limits: JointLimits?, pose: Double, reading: Double) async throws {
+        let value = try #require(try await hinge(resting: pose, limits: limits).value)
+
+        #expect(abs(value - reading) < 1e-9)
+    }
+
+    private func hinge(resting degrees: Double, limits: JointLimits?) async throws -> JointResult {
+        let turn = simd_double3x3(simd_quatd(angle: degrees * .pi / 180, axis: SIMD3(0, 0, 1)))
         let pivot = SIMD3<Double>(5, 10, 30)
         let turned = RigidTransform(rotation: turn, translation: pivot - turn * SIMD3(5, 10, 0))
         let solver = FakeAssemblySolver { assembly in
@@ -184,11 +211,8 @@ struct JointDriveTests {
             solution.placements[assembly.joints[0].bodyB] = turned
             return solution
         }
-        let result = try await rebuild(document(.revolute, limits: JointLimits(min: 0, max: 110)), solver)
-        let value = try #require(result.assembly?.joints.first?.value)
-
-        #expect(abs(value) < 1e-6)
-        #expect(result.assembly?.joints.first?.isOutsideLimits == false)
+        let result = try await rebuild(document(.revolute, limits: limits), solver)
+        return try #require(result.assembly?.joints.first)
     }
 
     @Test("Without a solve, joints report no measured value and instances no freedoms")
