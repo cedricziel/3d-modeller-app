@@ -17,7 +17,11 @@ public struct STEPInspection: Sendable, Equatable {
 extension OCCTGeometryKernel {
     public func mesh(of body: Solid, tolerance: Double) throws -> BodyMesh {
         let mesh = try Kernel.tessellate(body, tolerance: tolerance)
-        return BodyMesh(positions: mesh.positions, normals: mesh.normals, indices: mesh.indices)
+        return BodyMesh(
+            positions: mesh.positions, normals: mesh.normals, indices: mesh.indices,
+            colorRuns: mesh.colorRuns.map {
+                .init(color: $0.color, firstTriangle: $0.firstTriangle, triangleCount: $0.triangleCount)
+            })
     }
 
     public func writeSTEP(_ scene: ExportScene<Solid>, to url: URL) throws {

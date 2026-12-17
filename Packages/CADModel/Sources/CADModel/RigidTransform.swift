@@ -70,7 +70,8 @@ public extension BodyTopology {
 public extension BodyMesh {
     func transformed(by transform: RigidTransform) -> BodyMesh {
         BodyMesh(
-            positions: positions.map(transform.point), normals: normals.map(transform.direction), indices: indices
+            positions: positions.map(transform.point), normals: normals.map(transform.direction), indices: indices,
+            colorRuns: colorRuns
         )
     }
 }

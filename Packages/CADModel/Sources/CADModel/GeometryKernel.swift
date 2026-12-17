@@ -122,11 +122,31 @@ public struct BodyMesh: Sendable, Equatable {
     public var positions: [SIMD3<Float>]
     public var normals: [SIMD3<Float>]
     public var indices: [UInt32]
+    /// Triangles that have a colour of their own, grouped by colour and placed after the others in `indices`; empty
+    /// when no face has a colour.
+    public var colorRuns: [ColorRun]
 
-    public init(positions: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32]) {
+    /// `triangleCount` triangles from triangle `firstTriangle` (three indices each), in `color`.
+    public struct ColorRun: Sendable, Equatable {
+        /// Red, green and blue in 0…1.
+        public var color: SIMD3<Float>
+        public var firstTriangle: Int
+        public var triangleCount: Int
+
+        public init(color: SIMD3<Float>, firstTriangle: Int, triangleCount: Int) {
+            self.color = color
+            self.firstTriangle = firstTriangle
+            self.triangleCount = triangleCount
+        }
+    }
+
+    public init(
+        positions: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32], colorRuns: [ColorRun] = []
+    ) {
         self.positions = positions
         self.normals = normals
         self.indices = indices
+        self.colorRuns = colorRuns
     }
 
     public var triangleCount: Int { indices.count / 3 }

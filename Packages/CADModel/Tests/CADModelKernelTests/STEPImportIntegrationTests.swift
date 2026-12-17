@@ -56,6 +56,39 @@ struct STEPImportIntegrationTests {
         #expect(body.topology?.faces.map(\.names.first) == (0..<6).map { "Import1.face[\($0)]" })
     }
 
+    @Test("A coloured export imports with each part's colour on its faces, topology and mesh")
+    func coloursSurvive() async throws {
+        func part(_ name: String, at translation: Vector3) -> Part {
+            Part(
+                name: name,
+                features: [
+                    Feature(
+                        name: "Box",
+                        kind: .primitive(
+                            PrimitiveFeature(
+                                .box(width: 10, depth: 10, height: 10),
+                                placement: Placement(translation: translation))))
+                ])
+        }
+        let model = try await engine.build(CADDocument(parts: [part("First", at: Vector3(0, 0, 0)), part("Second", at: Vector3(20, 0, 0))]))
+        let folder = FileManager.default.temporaryDirectory.appending(path: "cadmodel-colours-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "two.step")
+        _ = try model.geometry.export(.document, of: model.result, as: .step, to: url)
+
+        let result = try await engine.rebuild(importing(try Data(contentsOf: url)))
+        let body = try #require(result.parts.first?.bodies.first)
+        let colours = try #require(body.topology?.faces.map(\.color))
+        let mesh = try #require(body.mesh)
+
+        #expect(colours.count == 12)
+        #expect(colours.allSatisfy { $0 != nil })
+        #expect(Set(colours.compactMap { $0.map { [$0.x, $0.y, $0.z] } }).count == 2)
+        #expect(mesh.colorRuns.count == 2)
+        #expect(mesh.colorRuns.reduce(0) { $0 + $1.triangleCount } == mesh.triangleCount)
+    }
+
     @Test("The placement moves the imported body")
     func placed() async throws {
         let document = importing(

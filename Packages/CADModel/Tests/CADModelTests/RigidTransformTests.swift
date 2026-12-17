@@ -53,4 +53,17 @@ struct RigidTransformTests {
         #expect(close(normal, SIMD3(0, 1, 0), 1e-6))
         #expect(moved.indices == mesh.indices)
     }
+
+    @Test("Face colours and mesh colour runs survive a move")
+    func coloursSurviveMove() {
+        let transform = RigidTransform(ResolvedPlacement(translation: SIMD3(0, 0, 5)))
+        var topology = BodyTopology.box("Box", size: SIMD3(2, 4, 6))
+        topology.faces[0].color = SIMD3(1, 0, 0)
+        let run = BodyMesh.ColorRun(color: SIMD3(0, 0, 1), firstTriangle: 1, triangleCount: 2)
+        let mesh = BodyMesh(
+            positions: [SIMD3(1, 0, 0)], normals: [SIMD3(1, 0, 0)], indices: [0, 0, 0], colorRuns: [run])
+
+        #expect(topology.transformed(by: transform).faces.map(\.color) == topology.faces.map(\.color))
+        #expect(mesh.transformed(by: transform).colorRuns == [run])
+    }
 }

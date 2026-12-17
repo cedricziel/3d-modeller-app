@@ -25,10 +25,13 @@ public struct FaceDescriptor: Sendable, Equatable {
     public var axisOrigin: SIMD3<Double>?
     public var axis: SIMD3<Double>?
     public var radius: Double?
+    /// Red, green and blue in 0…1 when the face has a colour of its own, such as one a STEP import brings.
+    public var color: SIMD3<Double>?
 
     public init(
         names: [String], surface: SurfaceKind, centroid: SIMD3<Double>, area: Double, normal: SIMD3<Double>? = nil,
-        axisOrigin: SIMD3<Double>? = nil, axis: SIMD3<Double>? = nil, radius: Double? = nil
+        axisOrigin: SIMD3<Double>? = nil, axis: SIMD3<Double>? = nil, radius: Double? = nil,
+        color: SIMD3<Double>? = nil
     ) {
         self.names = names
         self.surface = surface
@@ -38,6 +41,7 @@ public struct FaceDescriptor: Sendable, Equatable {
         self.axisOrigin = axisOrigin
         self.axis = axis
         self.radius = radius
+        self.color = color
     }
 }
 
