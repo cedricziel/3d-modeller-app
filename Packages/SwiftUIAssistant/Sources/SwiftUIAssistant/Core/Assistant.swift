@@ -215,9 +215,11 @@ public final class Assistant {
             // A block starts with empty text, then its summary arrives in pieces.
             reply.thinking = summary.isEmpty ? "" : reply.thinking + summary
             reply.isThinking = true
+            reply.writingTool = nil
         case .text(let text):
             reply.text += text
             reply.isThinking = false
+            reply.writingTool = nil
         case .toolUseStarted(let name):
             reply.writingTool = name
             reply.isThinking = false

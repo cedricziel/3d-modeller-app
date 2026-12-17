@@ -138,4 +138,24 @@ struct AssistantToolCallTests {
 
         #expect(shown == "add_sketch")
     }
+    @Test("Text or thinking after a tool_use block replaces the writing indicator")
+    func writingToolClearedByLaterOutput() async throws {
+        let provider = GatedStreamingProvider(
+            [.event(.toolUseStarted(name: "add_sketch")), .event(.text("Next.")), .gate],
+            response: LLMResponse(content: "Next.", toolCalls: nil, stopReason: .endTurn))
+        let assistant = Assistant(provider: provider, tools: [], contextProvider: { MockContext() })
+
+        let task = Task { try await assistant.send("go") }
+        var reply: StreamingReply?
+        for _ in 0..<200 where reply?.text != "Next." {
+            try await Task.sleep(for: .milliseconds(5))
+            reply = assistant.streamingReply
+        }
+        assistant.stop()
+        await provider.release()
+        try await task.value
+
+        #expect(reply?.text == "Next.")
+        #expect(reply?.writingTool == nil)
+    }
 }
