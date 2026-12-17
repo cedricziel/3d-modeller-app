@@ -129,7 +129,8 @@ struct MeshFileTests {
                 BodyMesh.ColorRun(color: red, firstTriangle: 2, triangleCount: 2),
             ])
         let scene = ExportScene(
-            name: "Plate", products: [ExportProduct(name: "Plate", bodies: [("Body1", square)], color: SIMD3(0.5, 0.5, 0.5))],
+            name: "Plate",
+            products: [ExportProduct(name: "Plate", bodies: [("Body1", square)], color: SIMD3(0.5, 0.5, 0.5))],
             occurrences: [])
 
         let contents = try ThreeMFReader.read(ThreeMFWriter.data(scene))
@@ -147,7 +148,8 @@ struct MeshFileTests {
             positions: [.zero, SIMD3(2, 0, 0), SIMD3(0, 3, 0)], normals: [], indices: [0, 1, 2],
             colorRuns: [BodyMesh.ColorRun(color: blue, firstTriangle: 0, triangleCount: 1)])
         let scene = ExportScene(
-            name: "Assembly", products: [ExportProduct(name: "A", bodies: [("Body1", mesh)], color: SIMD3(0.5, 0.5, 0.5))],
+            name: "Assembly",
+            products: [ExportProduct(name: "A", bodies: [("Body1", mesh)], color: SIMD3(0.5, 0.5, 0.5))],
             occurrences: [
                 ExportOccurrence(name: "One", product: 0, transform: .identity),
                 ExportOccurrence(name: "Two", product: 0, transform: .identity, color: SIMD3(0.8, 0.1, 0.1)),

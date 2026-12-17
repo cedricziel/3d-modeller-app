@@ -61,8 +61,8 @@ public enum ThreeMFWriter {
             var bodyObjects: [Int] = []
             for (name, mesh) in product.bodies {
                 let objectName = product.bodies.count == 1 ? product.name : name
-                objects += object(
-                    nextID, name: objectName, material: material, mesh: mesh, triangleMaterials: triangleMaterials(mesh))
+                let own = triangleMaterials(mesh)
+                objects += object(nextID, name: objectName, material: material, mesh: mesh, triangleMaterials: own)
                 bodyObjects.append(nextID)
                 nextID += 1
             }

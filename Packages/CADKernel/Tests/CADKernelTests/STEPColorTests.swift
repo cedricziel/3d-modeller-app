@@ -291,7 +291,8 @@ struct STEPColorTests {
     func faceColoursAddNoProducts() throws {
         let source = try boxWithTwoColouredFaces()
         let plain = try stepData(products: [
-            STEPProduct(name: "Block", bodies: [("Body1", try Kernel.box(width: 10, depth: 20, height: 30))], color: grey)
+            STEPProduct(
+                name: "Block", bodies: [("Body1", try Kernel.box(width: 10, depth: 20, height: 30))], color: grey)
         ])
         let coloured = try stepData(products: [STEPProduct(name: "Block", bodies: [("Body1", source)], color: grey)])
 

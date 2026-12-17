@@ -181,11 +181,8 @@ extension Kernel {
                     let own = color(of: solid, in: document)
                     let faces = solid.subShapes(ofType: .face)
                     // XDE keeps a face's colour on the product that defines it, not on a placed copy.
-                    var source = faces
-                    if defined.count == placed.count {
-                        let definedFaces = defined[index].subShapes(ofType: .face)
-                        if definedFaces.count == faces.count { source = definedFaces }
-                    }
+                    let definedFaces = defined.count == placed.count ? defined[index].subShapes(ofType: .face) : []
+                    let source = definedFaces.count == faces.count ? definedFaces : faces
                     colors += source.map { color(of: $0, in: document) ?? own }
                 }
             }
