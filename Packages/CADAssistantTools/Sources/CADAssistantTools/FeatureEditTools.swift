@@ -35,6 +35,16 @@ public struct AddFeatureTool: AssistantTool {
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.addFeature(arguments)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        let name = ToolLabel.text(arguments, "name")
+        switch (name, ToolLabel.text(arguments, "type")) {
+        case (let name?, let type?): return "Add feature \(name) (\(type))"
+        case (let name?, nil): return "Add feature \(name)"
+        case (nil, let type?): return "Add \(type) feature"
+        case (nil, nil): return "Add feature"
+        }
+    }
 }
 
 public struct EditFeatureTool: AssistantTool {
@@ -59,6 +69,10 @@ public struct EditFeatureTool: AssistantTool {
 
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.editFeature(arguments)
+    }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        ToolLabel.join("Edit feature", ToolLabel.text(arguments, "feature"))
     }
 }
 

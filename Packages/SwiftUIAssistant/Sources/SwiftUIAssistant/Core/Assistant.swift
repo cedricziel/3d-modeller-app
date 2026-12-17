@@ -106,7 +106,7 @@ public final class Assistant {
         else { return }
         let answered = Set(messages[index...].compactMap(\.toolCallId))
         for call in calls where !answered.contains(call.id) {
-            messages.append(Message.toolResult(toolCallId: call.id, content: Self.notRun))
+            skip(call.id)
         }
     }
 
@@ -166,10 +166,10 @@ public final class Assistant {
             }
 
             // Add assistant message if there's content
+            let toolCalls = response.toolCalls?.map(withSummary)
             if let content = response.content {
-                messages.append(
-                    Message.assistant(content, toolCalls: response.toolCalls, rawContent: response.rawContent))
-            } else if let toolCalls = response.toolCalls, !toolCalls.isEmpty {
+                messages.append(Message.assistant(content, toolCalls: toolCalls, rawContent: response.rawContent))
+            } else if let toolCalls, !toolCalls.isEmpty {
                 // Tool calls without text content
                 messages.append(Message.assistant("", toolCalls: toolCalls, rawContent: response.rawContent))
             }
@@ -178,10 +178,18 @@ public final class Assistant {
             if response.hasToolCalls, let toolCalls = response.toolCalls {
                 for toolCall in toolCalls {
                     guard !Task.isCancelled else {
-                        messages.append(Message.toolResult(toolCallId: toolCall.id, content: Self.notRun))
+                        skip(toolCall.id)
                         continue
                     }
+                    updateToolCall(toolCall.id) { $0.status = .executing }
+                    let started = ContinuousClock.now
                     let result = await executeToolCall(toolCall)
+                    let elapsed = started.duration(to: .now)
+                    updateToolCall(toolCall.id) {
+                        $0.status = result.success ? .completed : .failed
+                        $0.result = result
+                        $0.duration = elapsed.seconds
+                    }
                     messages.append(
                         Message.toolResult(
                             toolCallId: toolCall.id, content: result.toPromptString(), images: result.images))
@@ -207,11 +215,40 @@ public final class Assistant {
             // A block starts with empty text, then its summary arrives in pieces.
             reply.thinking = summary.isEmpty ? "" : reply.thinking + summary
             reply.isThinking = true
+            reply.writingTool = nil
         case .text(let text):
             reply.text += text
             reply.isThinking = false
+            reply.writingTool = nil
+        case .toolUseStarted(let name):
+            reply.writingTool = name
+            reply.isThinking = false
         }
         streamingReply = reply
+    }
+
+    private func withSummary(_ call: ToolCall) -> ToolCall {
+        var call = call
+        call.summary = toolRegistry.tool(named: call.name)?.summary(arguments: call.arguments)
+        return call
+    }
+
+    /// Changes a tool call of the conversation, which is shown as its status, result and duration
+    private func updateToolCall(_ id: String, _ change: (inout ToolCall) -> Void) {
+        for index in messages.indices.reversed() {
+            guard let position = messages[index].toolCalls?.firstIndex(where: { $0.id == id }) else { continue }
+            change(&messages[index].toolCalls![position])
+            return
+        }
+    }
+
+    /// Answers a call that will not run, in the conversation and on its row
+    private func skip(_ id: String) {
+        updateToolCall(id) {
+            $0.status = .failed
+            $0.result = .failure(Self.notRun)
+        }
+        messages.append(Message.toolResult(toolCallId: id, content: Self.notRun))
     }
 
     private func executeToolCall(_ toolCall: ToolCall) async -> ToolExecutionResult {
@@ -242,10 +279,13 @@ public struct StreamingReply: Equatable, Sendable {
     public var isThinking: Bool
     /// The summary of the current thinking block, as far as it has arrived
     public var thinking: String
+    /// The tool the model is writing a call to, until the call runs
+    public var writingTool: String?
 
-    public init(text: String = "", isThinking: Bool = false, thinking: String = "") {
+    public init(text: String = "", isThinking: Bool = false, thinking: String = "", writingTool: String? = nil) {
         self.text = text
         self.isThinking = isThinking
         self.thinking = thinking
+        self.writingTool = writingTool
     }
 }

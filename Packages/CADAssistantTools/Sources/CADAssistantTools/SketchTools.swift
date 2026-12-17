@@ -39,6 +39,11 @@ public struct AddSketchTool: AssistantTool {
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.addSketch(arguments)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        let sketch = ToolLabel.join("Add sketch", ToolLabel.text(arguments, "name"))
+        return ToolLabel.text(arguments, "plane").map { "\(sketch) on \($0)" } ?? sketch
+    }
 }
 
 public struct EditSketchTool: AssistantTool {

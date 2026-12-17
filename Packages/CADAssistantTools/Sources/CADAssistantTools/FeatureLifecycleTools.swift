@@ -23,6 +23,10 @@ public struct DeleteFeatureTool: AssistantTool {
     public func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult {
         await session.deleteFeature(arguments)
     }
+
+    public func summary(arguments: [String: JSONValue]) -> String? {
+        ToolLabel.join("Delete feature", ToolLabel.text(arguments, "feature"))
+    }
 }
 
 public struct RenameFeatureTool: AssistantTool {

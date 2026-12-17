@@ -19,7 +19,8 @@ public protocol LLMProvider: Sendable {
     /// Send a message and report the reply as it is generated
     ///
     /// `onEvent` is awaited for each event, in order, before the provider reads further. The returned
-    /// response is the complete turn; tool calls appear only there, once their input is complete.
+    /// response is the complete turn; tool calls appear there once their input is complete, and until then
+    /// `toolUseStarted` reports each one by name.
     /// Providers that cannot stream get a default that calls `sendMessage` and reports no events.
     func streamMessage(
         _ message: String,
@@ -36,6 +37,8 @@ public enum LLMStreamEvent: Sendable, Equatable {
     case thinking(String)
     /// Text to append to the reply
     case text(String)
+    /// The model started writing a tool call; its input is still arriving
+    case toolUseStarted(name: String)
 }
 
 extension LLMProvider {

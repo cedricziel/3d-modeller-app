@@ -26,9 +26,10 @@ public struct MessageBubbleView: View {
                         .clipShape(RoundedRectangle(cornerRadius: theme.bubbleCornerRadius))
                 }
 
-                // Tool calls indicator
                 if let toolCalls = message.toolCalls, !toolCalls.isEmpty {
-                    ToolCallsIndicatorView(toolCalls: toolCalls, theme: theme)
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(toolCalls) { ToolExecutionView(toolCall: $0, theme: theme) }
+                    }
                 }
 
                 // Timestamp
@@ -84,64 +85,6 @@ public struct MessageBubbleView: View {
             var plain = AttributedString(message.content)
             plain.font = theme.messageFont
             return plain
-        }
-    }
-}
-
-// MARK: - Tool Calls Indicator
-
-struct ToolCallsIndicatorView: View {
-    let toolCalls: [ToolCall]
-    let theme: any AssistantTheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(toolCalls, id: \.id) { toolCall in
-                HStack(spacing: 6) {
-                    Image(systemName: iconName(for: toolCall.status))
-                        .foregroundStyle(iconColor(for: toolCall.status))
-                        .font(.caption)
-
-                    Text(toolCall.name)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    if toolCall.status == .executing {
-                        ProgressView()
-                            .controlSize(.mini)
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(theme.toolExecutionColor.opacity(0.1))
-                .clipShape(Capsule())
-            }
-        }
-    }
-
-    private func iconName(for status: ToolCall.Status) -> String {
-        switch status {
-        case .pending:
-            return "clock"
-        case .executing:
-            return "gearshape"
-        case .completed:
-            return "checkmark.circle.fill"
-        case .failed:
-            return "xmark.circle.fill"
-        }
-    }
-
-    private func iconColor(for status: ToolCall.Status) -> Color {
-        switch status {
-        case .pending:
-            return .secondary
-        case .executing:
-            return theme.toolExecutionColor
-        case .completed:
-            return .green
-        case .failed:
-            return theme.errorColor
         }
     }
 }

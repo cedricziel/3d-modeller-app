@@ -18,6 +18,11 @@ public protocol AssistantTool: Identifiable, Sendable {
     /// - Parameter arguments: Dictionary of argument name to value
     /// - Returns: The result of the execution
     func execute(arguments: [String: JSONValue]) async throws -> ToolExecutionResult
+
+    /// A short plain-language label for a call with these arguments, such as "Add feature Mount (hole)"
+    ///
+    /// Return nil to show the tool's name instead.
+    func summary(arguments: [String: JSONValue]) -> String?
 }
 
 // MARK: - Default Implementations
@@ -28,4 +33,7 @@ public extension AssistantTool {
 
     /// Default empty parameters
     var parameters: [ToolParameter] { [] }
+
+    /// Default label is the tool's name
+    func summary(arguments: [String: JSONValue]) -> String? { nil }
 }

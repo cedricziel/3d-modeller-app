@@ -60,6 +60,7 @@ This is an AI-first parametric CAD app for macOS. A document holds parameters, p
 **SwiftUIAssistant** (`Packages/SwiftUIAssistant/`) - Standalone, reusable library for adding AI assistant capabilities to any SwiftUI app:
 
 - `LLMProvider` protocol - Abstraction for AI backends (Claude implemented; `ClaudeProvider` defaults to `claude-opus-5-5`, effort `medium`, 64000 max tokens, summarized adaptive thinking, automatic prompt caching and server-side refusal fallbacks (`fallbacks: "default"`); it retries overloaded, rate-limited and dropped requests twice before any output was reported)
+- Tool calls show as expandable rows (`ToolExecutionView`): `Assistant` stores each call's status, `result`, `duration` and label (`AssistantTool.summary(arguments:)`, default nil = the tool name) on `Message.toolCalls`; `ClaudeProvider` sends `eager_input_streaming` on every tool and reports `LLMStreamEvent.toolUseStarted(name:)` when a `tool_use` block starts, shown as `StreamingReply.writingTool` ("Writing add_sketch…"). `toolResult` messages stay in the history but are not drawn. CAD tools label themselves through `ToolLabel`
 - `Assistant` reports refusals, cut-off replies and the tool-round cap (200 rounds) through `currentError`, which `AssistantView` shows as a banner
 - `AssistantTool` protocol - Define executable tools the AI can invoke
 - `Assistant` class - Orchestrates LLM calls and tool execution loops

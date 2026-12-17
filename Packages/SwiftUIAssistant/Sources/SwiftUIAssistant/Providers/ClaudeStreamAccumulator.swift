@@ -41,7 +41,7 @@ struct ClaudeStreamAccumulator {
             case "redacted_thinking": return [.thinking("")]
             case "tool_use":
                 toolInputs[index] = ""
-                return []
+                return [.toolUseStarted(name: block["name"] as? String ?? "tool")]
             case "text":
                 let text = block["text"] as? String ?? ""
                 return text.isEmpty ? [] : [.text(text)]

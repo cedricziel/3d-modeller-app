@@ -100,12 +100,41 @@ struct ClaudeProviderStreamingTests {
         let response = try run.response
         let call = try #require(response.toolCalls?.first)
 
-        #expect(run.events.isEmpty)
+        #expect(run.events == [.toolUseStarted(name: "create_primitive")])
         #expect(response.stopReason == .toolUse)
         #expect(call.id == "toolu_1")
         #expect(call.name == "create_primitive")
         #expect(call.arguments == ["type": "box", "size": 2])
         #expect(response.rawContent?.first?["input"] == ["type": "box", "size": 2])
+    }
+
+    @Test("Each tool_use block is reported by name when it starts, before its input has arrived")
+    func toolUseStarts() async throws {
+        let run = await stream(.data(SSEFixtures.multipleBlocks))
+
+        #expect(
+            run.events == [
+                .thinking(""), .text("Two parts."),
+                .toolUseStarted(name: "create_primitive"),
+                .toolUseStarted(name: "create_primitive"),
+            ])
+    }
+
+    @Test("Input streamed eagerly in odd fragments is joined before it is parsed")
+    func eagerToolInput() async throws {
+        let run = await stream(.data(SSEFixtures.eagerToolUse))
+        let call = try #require(try run.response.toolCalls?.first)
+
+        #expect(run.events == [.toolUseStarted(name: "add_sketch")])
+        #expect(call.arguments == ["name": "Base", "size": 12.5, "closed": true])
+    }
+
+    @Test("A cut-off eager tool call is still reported when it starts, then dropped")
+    func truncatedToolStartReported() async throws {
+        let run = await stream(.data(SSEFixtures.truncatedToolUse))
+
+        #expect(run.events == [.text("Sketching."), .toolUseStarted(name: "create_primitive")])
+        #expect(try run.response.toolCalls == nil)
     }
 
     @Test("Several content blocks come back in order, each tool call complete")
@@ -287,12 +316,18 @@ struct ClaudeProviderStreamingTests {
         )
         let badRequest = await stream(
             [FakeSSEProtocol.Script(status: 400, steps: [.data("bad")]), success], maxRetries: 2)
+        let afterToolStart = await stream(
+            [FakeSSEProtocol.Script(steps: [.data(SSEFixtures.partialToolUse + SSEFixtures.overloadedError)]), success],
+            maxRetries: 2
+        )
         let exhausted = await stream(
             Array(repeating: FakeSSEProtocol.Script(status: 500, steps: [.data("boom")]), count: 3) + [success],
             maxRetries: 2
         )
 
         #expect(afterOutput.error != nil && afterOutput.pauses.isEmpty)
+        #expect(afterToolStart.error != nil && afterToolStart.pauses.isEmpty)
+        #expect(afterToolStart.events == [.toolUseStarted(name: "add_sketch")])
         #expect(badRequest.error != nil && badRequest.pauses.isEmpty)
         guard case .providerError(let message)? = exhausted.error as? AssistantError else {
             Issue.record("Expected a provider error, got \(String(describing: exhausted.error))")

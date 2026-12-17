@@ -364,6 +364,8 @@ public actor ClaudeProvider: LLMProvider {
         return [
             "name": tool.name,
             "description": tool.description,
+            // Each call's input streams as the model writes it instead of arriving in one piece.
+            "eager_input_streaming": true,
             "input_schema": [
                 "type": "object",
                 "properties": properties,

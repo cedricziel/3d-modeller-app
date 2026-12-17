@@ -23,18 +23,25 @@ public struct MessageListView: View {
         case none
         case typing
         case thinking
+        case writing(String)
     }
 
     static func indicator(isProcessing: Bool, reply: StreamingReply?) -> ActivityIndicator {
         guard isProcessing else { return .none }
+        if let tool = reply?.writingTool { return .writing(tool) }
         return reply?.isThinking == true ? .thinking : .typing
+    }
+
+    /// The messages to draw: a tool's result is shown on its call's row, not as a message of its own.
+    static func visible(_ messages: [Message]) -> [Message] {
+        messages.filter { $0.role != .toolResult }
     }
 
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(messages) { message in
+                    ForEach(Self.visible(messages)) { message in
                         MessageBubbleView(message: message, theme: theme)
                             .id(message.id)
                     }
@@ -52,6 +59,9 @@ public struct MessageListView: View {
                             .id("activity-indicator")
                     case .thinking:
                         ThinkingIndicatorView(theme: theme, summary: streamingReply?.thinking ?? "")
+                            .id("activity-indicator")
+                    case .writing(let tool):
+                        ThinkingIndicatorView(theme: theme, title: "Writing \(tool)…")
                             .id("activity-indicator")
                     }
                 }
@@ -137,10 +147,14 @@ public struct TypingIndicatorView: View {
 
 public struct ThinkingIndicatorView: View {
     let theme: any AssistantTheme
+    let title: String
     let summary: String
 
-    public init(theme: any AssistantTheme = DefaultAssistantTheme(), summary: String = "") {
+    public init(
+        theme: any AssistantTheme = DefaultAssistantTheme(), title: String = "Thinking…", summary: String = ""
+    ) {
         self.theme = theme
+        self.title = title
         self.summary = summary
     }
 
@@ -149,7 +163,7 @@ public struct ThinkingIndicatorView: View {
             ProgressView()
                 .controlSize(.small)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Thinking…")
+                Text(title)
                     .font(.callout)
                 if !summary.isEmpty {
                     Text(summary)
