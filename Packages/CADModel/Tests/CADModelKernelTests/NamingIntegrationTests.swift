@@ -147,6 +147,34 @@ struct NamingIntegrationTests {
         #expect(piece.features[2].status == .ok)
     }
 
+    @Test(
+        "A piece of a split face keeps its name when an unrelated cut moves along the face",
+        arguments: [0.0, 29.0, 58.0])
+    func pieceNamesStable(notchX: Double) async throws {
+        let groove = Feature(
+            name: "Groove",
+            kind: .primitive(
+                PrimitiveFeature(
+                    .box(width: 70, depth: 4, height: 5), placement: Placement(translation: Vector3(-5, 18, 6)),
+                    operation: .cut("Body1"))))
+        let notch = Feature(
+            name: "Notch",
+            kind: .primitive(
+                PrimitiveFeature(
+                    .box(width: 2, depth: 10, height: 20),
+                    placement: Placement(translation: Vector3(.number(notchX), 35, -5)), operation: .cut("Body1"))))
+        let part = try await rebuild([Self.plate, groove, notch])
+        let topology = try #require(part.bodies.first?.topology)
+        let names = TopologyNames(topology)
+        let front = try #require(
+            topology.faces.indices.first { index in
+                topology.faces[index].names.first == "Plate.top" && topology.faces[index].centroid.y < 18
+            })
+
+        #expect(part.features.map(\.status) == [.ok, .ok, .ok])
+        #expect(names.faces[front] == "Plate.top[0]", "the top's front piece with the notch at x = \(notchX)")
+    }
+
     @Test("Names follow a body through a transform")
     func filletAfterTransform() async throws {
         let part = try await rebuild([
