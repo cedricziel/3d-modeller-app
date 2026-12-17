@@ -174,10 +174,19 @@ extension Kernel {
         var colors: [SIMD3<Double>?] = []
         if let document = try? Document.loadSTEP(from: url) {
             for root in document.rootNodes {
-                for solid in root.shape?.solids ?? [] {
+                let placed = root.shape?.solids ?? []
+                let defined = definitionSolids(of: root)
+                for (index, solid) in placed.enumerated() {
                     solids.append(solid)
                     let own = color(of: solid, in: document)
-                    colors += solid.subShapes(ofType: .face).map { color(of: $0, in: document) ?? own }
+                    let faces = solid.subShapes(ofType: .face)
+                    // XDE keeps a face's colour on the product that defines it, not on a placed copy.
+                    var source = faces
+                    if defined.count == placed.count {
+                        let definedFaces = defined[index].subShapes(ofType: .face)
+                        if definedFaces.count == faces.count { source = definedFaces }
+                    }
+                    colors += source.map { color(of: $0, in: document) ?? own }
                 }
             }
         }
@@ -196,6 +205,14 @@ extension Kernel {
         return ImportedSTEP(shape: shape, faceColors: colors.count == faceCount ? colors : [])
     }
 
+    /// The solids of a node's product structure at their own coordinates, in the order `AssemblyNode.shape` lists them
+    /// once placed.
+    private static func definitionSolids(of node: AssemblyNode) -> [Shape] {
+        if node.isReference { return node.referredNode.map(definitionSolids) ?? [] }
+        if node.isAssembly { return node.children.flatMap(definitionSolids) }
+        return node.shapeWithoutTransform?.solids ?? []
+    }
+
     /// The colour the file gives a shape of the document: its own, else the one of the occurrence that places it,
     /// else its product's.
     private static func color(of shape: Shape, in document: Document) -> SIMD3<Double>? {
@@ -211,6 +228,7 @@ extension Kernel {
             let label = document.addShape(product.bodies[0].solid.shape, makeAssembly: false)
             try setName(label, product.name, in: document)
             document.node(at: label)?.setColor(color)
+            colorFaces(of: product.bodies[0].solid, in: document)
             return label
         }
         let label = document.newShapeLabel()
@@ -219,6 +237,7 @@ extension Kernel {
             let bodyLabel = document.addShape(body.solid.shape, makeAssembly: false)
             try setName(bodyLabel, body.name, in: document)
             document.node(at: bodyLabel)?.setColor(color)
+            colorFaces(of: body.solid, in: document)
             let component = document.addComponent(
                 assemblyLabelId: label, shapeLabelId: bodyLabel,
                 matrix: rowMajor(matrix_identity_double3x3, .zero)
@@ -226,6 +245,16 @@ extension Kernel {
             try setName(component, body.name, in: document)
         }
         return label
+    }
+
+    /// Gives each face that has a stored colour its own surface colour, which wins over its product's.
+    private static func colorFaces(of solid: Solid, in document: Document) {
+        let colors = solid.faceColors
+        guard colors.contains(where: { $0 != nil }) else { return }
+        for (face, color) in zip(solid.shape.subShapes(ofType: .face), colors) {
+            guard let color else { continue }
+            document.setShapeColor(face, color: OCCTSwift.Color(red: color.x, green: color.y, blue: color.z))
+        }
     }
 
     private static func setName(_ label: Int64, _ name: String, in document: Document) throws {
