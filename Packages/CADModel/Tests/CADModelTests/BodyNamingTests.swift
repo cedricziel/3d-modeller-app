@@ -22,7 +22,7 @@ struct BodyNamingTests {
         #expect(part.createdBodies() == ["Body1": a.id, "Body2": b.id, "Body3": d.id])
     }
 
-    @Test("Bodies a STEP import creates or joins into are imported, unless it is suppressed")
+    @Test("Bodies a STEP import creates or joins into are imported, unless it is suppressed; a cut or intersect is not")
     func importedBodies() {
         func step(_ name: String, _ operation: SolidOperation, suppressed: Bool = false) -> Feature {
             Feature(
@@ -33,7 +33,8 @@ struct BodyNamingTests {
             name: "P",
             features: [
                 box("A"), step("I1", .newBody), box("B"), step("I2", .join("Body1")),
-                step("I3", .newBody, suppressed: true),
+                step("I3", .newBody, suppressed: true), box("C"), step("I4", .cut("Body5")),
+                step("I5", .intersect("Body5")),
             ])
 
         #expect(part.importedBodies() == ["Body1", "Body2"])

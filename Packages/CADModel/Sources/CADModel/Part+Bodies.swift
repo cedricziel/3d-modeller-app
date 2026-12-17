@@ -11,13 +11,16 @@ extension Part {
     }
 
     /// Bodies an unsuppressed STEP import creates or joins into. They may hold several solids, one per solid of the
-    /// file.
+    /// file; an import that cuts or intersects adds none.
     public func importedBodies() -> Set<String> {
         let affected = affectedBodies()
         return Set(
             features.compactMap { feature in
-                guard case .stepImport = feature.kind, !feature.suppressed else { return nil }
-                return affected[feature.id]
+                guard case .stepImport(let stepImport) = feature.kind, !feature.suppressed else { return nil }
+                switch stepImport.operation {
+                case .newBody, .join: return affected[feature.id]
+                case .cut, .intersect: return nil
+                }
             })
     }
 
