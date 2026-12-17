@@ -4,7 +4,8 @@ import simd
 /// A 3MF package: one mesh object per product body, one components object per product with several bodies, one
 /// build item per occurrence (or per product without occurrences), each product coloured by a base material. An
 /// occurrence with its own colour places a copy of its product's meshes in that colour, because 3MF colours objects,
-/// not items.
+/// not items. Triangles of faces with a colour of their own (`BodyMesh.colorRuns`) carry that colour's base material
+/// and keep it in every copy.
 public enum ThreeMFWriter {
     static let modelPath = "3D/3dmodel.model"
 
@@ -40,6 +41,16 @@ public enum ThreeMFWriter {
             materials.append((code, code))
             return materials.count - 1
         }
+        func triangleMaterials(_ mesh: BodyMesh) -> [Int?] {
+            var result = [Int?](repeating: nil, count: mesh.triangleCount)
+            for run in mesh.colorRuns {
+                let index = material(SIMD3<Double>(run.color))
+                for triangle in run.firstTriangle..<min(run.firstTriangle + run.triangleCount, result.count) {
+                    result[triangle] = index
+                }
+            }
+            return result
+        }
         let occurrenceMaterials = scene.occurrences.map { $0.color.map(material) ?? $0.product }
         var objects = ""
         var nextID = 2
@@ -50,7 +61,8 @@ public enum ThreeMFWriter {
             var bodyObjects: [Int] = []
             for (name, mesh) in product.bodies {
                 let objectName = product.bodies.count == 1 ? product.name : name
-                objects += object(nextID, name: objectName, material: material, mesh: mesh)
+                let own = triangleMaterials(mesh)
+                objects += object(nextID, name: objectName, material: material, mesh: mesh, triangleMaterials: own)
                 bodyObjects.append(nextID)
                 nextID += 1
             }
@@ -92,23 +104,29 @@ public enum ThreeMFWriter {
             """
     }
 
-    private static func object(_ id: Int, name: String, material: Int, mesh: BodyMesh) -> String {
-        let (positions, triangles) = welded(mesh)
+    private static func object(
+        _ id: Int, name: String, material: Int, mesh: BodyMesh, triangleMaterials: [Int?]
+    ) -> String {
+        let (positions, triangles, sources) = welded(mesh)
         var text = "<object id=\"\(id)\" type=\"model\" name=\"\(escape(name))\" pid=\"1\" pindex=\"\(material)\">"
         text += "<mesh><vertices>\n"
         for p in positions {
             text += "<vertex x=\"\(p.x)\" y=\"\(p.y)\" z=\"\(p.z)\"/>\n"
         }
         text += "</vertices><triangles>\n"
-        for (a, b, c) in triangles {
-            text += "<triangle v1=\"\(a)\" v2=\"\(b)\" v3=\"\(c)\"/>\n"
+        for ((a, b, c), source) in zip(triangles, sources) {
+            let own = triangleMaterials[source].map { " pid=\"1\" p1=\"\($0)\"" } ?? ""
+            text += "<triangle v1=\"\(a)\" v2=\"\(b)\" v3=\"\(c)\"\(own)/>\n"
         }
         return text + "</triangles></mesh></object>\n"
     }
 
     /// The kernel meshes each face on its own, so the corners along shared edges are repeated; 3MF needs every
     /// edge shared by two triangles. The repeats are the same edge nodes, so exact positions merge them.
-    static func welded(_ mesh: BodyMesh) -> (positions: [SIMD3<Float>], triangles: [(Int, Int, Int)]) {
+    /// `sources` holds each kept triangle's index in the mesh.
+    static func welded(_ mesh: BodyMesh) -> (
+        positions: [SIMD3<Float>], triangles: [(Int, Int, Int)], sources: [Int]
+    ) {
         var index: [SIMD3<Float>: Int] = [:]
         var positions: [SIMD3<Float>] = []
         let remap = mesh.positions.map { position in
@@ -118,14 +136,18 @@ public enum ThreeMFWriter {
             return positions.count - 1
         }
         var triangles: [(Int, Int, Int)] = []
+        var sources: [Int] = []
         for start in stride(from: 0, to: mesh.triangleCount * 3, by: 3) {
             let (a, b, c) = (
                 remap[Int(mesh.indices[start])], remap[Int(mesh.indices[start + 1])],
                 remap[Int(mesh.indices[start + 2])]
             )
-            if a != b, b != c, a != c { triangles.append((a, b, c)) }
+            if a != b, b != c, a != c {
+                triangles.append((a, b, c))
+                sources.append(start / 3)
+            }
         }
-        return (positions, triangles)
+        return (positions, triangles, sources)
     }
 
     /// 3MF multiplies row vectors, so each rotation column comes first, then the translation.

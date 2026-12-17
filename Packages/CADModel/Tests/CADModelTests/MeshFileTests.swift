@@ -117,13 +117,56 @@ struct MeshFileTests {
         #expect(contents.triangleCount == 6)
     }
 
+    @Test("3MF colours the triangles of coloured faces and leaves the others in the product's colour")
+    func threeMFFaceColours() throws {
+        let blue = SIMD3<Float>(0, 0, 1)
+        let red = SIMD3<Float>(1, 0, 0)
+        let square = BodyMesh(
+            positions: [.zero, SIMD3(1, 0, 0), SIMD3(1, 1, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1), SIMD3(1, 0, 1)],
+            normals: [], indices: [0, 1, 2, 0, 2, 3, 0, 1, 5, 0, 5, 4],
+            colorRuns: [
+                BodyMesh.ColorRun(color: blue, firstTriangle: 1, triangleCount: 1),
+                BodyMesh.ColorRun(color: red, firstTriangle: 2, triangleCount: 2),
+            ])
+        let scene = ExportScene(
+            name: "Plate",
+            products: [ExportProduct(name: "Plate", bodies: [("Body1", square)], color: SIMD3(0.5, 0.5, 0.5))],
+            occurrences: [])
+
+        let contents = try ThreeMFReader.read(ThreeMFWriter.data(scene))
+
+        #expect(contents.colors == ["#808080", "#0000FF", "#FF0000"])
+        #expect(contents.items.map(\.colors) == [["#808080"]])
+        #expect(contents.items.first?.triangleColors == ["#0000FF", "#FF0000", "#FF0000"])
+        #expect(contents.triangleCount == 4)
+    }
+
+    @Test("3MF colours a coloured face the same in every copy of its product")
+    func threeMFFaceColoursInCopies() throws {
+        let blue = SIMD3<Float>(0, 0, 1)
+        let mesh = BodyMesh(
+            positions: [.zero, SIMD3(2, 0, 0), SIMD3(0, 3, 0)], normals: [], indices: [0, 1, 2],
+            colorRuns: [BodyMesh.ColorRun(color: blue, firstTriangle: 0, triangleCount: 1)])
+        let scene = ExportScene(
+            name: "Assembly",
+            products: [ExportProduct(name: "A", bodies: [("Body1", mesh)], color: SIMD3(0.5, 0.5, 0.5))],
+            occurrences: [
+                ExportOccurrence(name: "One", product: 0, transform: .identity),
+                ExportOccurrence(name: "Two", product: 0, transform: .identity, color: SIMD3(0.8, 0.1, 0.1)),
+            ])
+
+        let contents = try ThreeMFReader.read(ThreeMFWriter.data(scene))
+
+        #expect(contents.items.map(\.triangleColors) == [["#0000FF"], ["#0000FF"]])
+    }
+
     @Test("3MF merges the corners the kernel repeats along shared edges, so the mesh is closed")
     func threeMFWelds() throws {
         let square = BodyMesh(
             positions: [.zero, SIMD3(1, 0, 0), SIMD3(1, 1, 0), .zero, SIMD3(1, 1, 0), SIMD3(0, 1, 0)], normals: [],
             indices: [0, 1, 2, 3, 4, 5])
 
-        let (positions, triangles) = ThreeMFWriter.welded(square)
+        let (positions, triangles, _) = ThreeMFWriter.welded(square)
 
         #expect(positions.count == 4)
         #expect(triangles.count == 2)

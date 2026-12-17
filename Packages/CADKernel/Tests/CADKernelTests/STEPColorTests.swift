@@ -208,6 +208,105 @@ struct STEPColorTests {
         #expect(mirrored.faceColors.filter { isColour($0, blue) }.count == 12)
     }
 
+    /// A box whose faces 0 and 1 carry their own colours; the other four have none.
+    private func boxWithTwoColouredFaces() throws -> Solid {
+        let box = try Kernel.box(width: 10, depth: 20, height: 30)
+        let palette = [box.faceNames[0][0]: red, box.faceNames[1][0]: blue]
+        return Solid(shape: box.shape, faceNames: box.faceNames, palette: palette)
+    }
+
+    private let grey = SIMD3<Double>(0.5, 0.5, 0.5)
+
+    @Test("A face's own colour survives a write and re-import; the other faces keep the product's colour")
+    func faceColoursRoundTrip() throws {
+        let source = try boxWithTwoColouredFaces()
+        let data = try stepData(products: [STEPProduct(name: "Block", bodies: [("Body1", source)], color: grey)])
+
+        let imported = try Kernel.importSTEP(data, feature: "Import1")
+
+        // Same faces, same order as the source, because the file stores them as the shape holds them.
+        let sourceFaces = try Kernel.topology(of: source).faces
+        let importedFaces = try Kernel.topology(of: imported).faces
+        #expect(importedFaces.count == sourceFaces.count)
+        for (index, face) in sourceFaces.enumerated() {
+            let match = try #require(importedFaces.firstIndex { simd_length($0.centroid - face.centroid) < 1e-6 })
+            let expected = source.faceColors[index] ?? grey
+            #expect(isColour(imported.faceColors[match], expected), "face \(index)")
+        }
+        #expect(imported.faceColors.filter { isColour($0, red) }.count == 1)
+        #expect(imported.faceColors.filter { isColour($0, blue) }.count == 1)
+        #expect(imported.faceColors.filter { isColour($0, grey) }.count == 4)
+    }
+
+    @Test("Face colours survive a write in a product of several bodies and an assembly occurrence")
+    func faceColoursInAssembly() throws {
+        let coloured = try boxWithTwoColouredFaces()
+        let plain = try Kernel.box(
+            width: 10, depth: 10, height: 10, placement: Placement(translation: SIMD3(40, 0, 0)))
+        let data = try stepData(
+            products: [STEPProduct(name: "Pair", bodies: [("A", coloured), ("B", plain)], color: grey)],
+            occurrences: [
+                STEPOccurrence(name: "One", product: 0, rotation: matrix_identity_double3x3, translation: .zero)
+            ])
+
+        let imported = try Kernel.importSTEP(data, feature: "Import1")
+
+        #expect(imported.faceColors.count == 12)
+        #expect(imported.faceColors.filter { isColour($0, red) }.count == 1)
+        #expect(imported.faceColors.filter { isColour($0, blue) }.count == 1)
+        #expect(imported.faceColors.filter { isColour($0, grey) }.count == 10)
+    }
+
+    @Test("Face colours stay on their faces when products are placed several times among other products")
+    func faceColoursOnPlacedCopies() throws {
+        let green = SIMD3<Double>(0.1, 0.8, 0.1)
+        let coloured = try boxWithTwoColouredFaces()
+        let plain = try Kernel.box(width: 10, depth: 10, height: 10)
+        func place(_ name: String, _ product: Int, x: Double, turn: Double = 0) -> STEPOccurrence {
+            STEPOccurrence(
+                name: name, product: product, rotation: simd_double3x3(simd_quatd(angle: turn, axis: SIMD3(0, 0, 1))),
+                translation: SIMD3(x, 0, 0))
+        }
+        let data = try stepData(
+            products: [
+                STEPProduct(name: "Coloured", bodies: [("Body1", coloured)], color: grey),
+                STEPProduct(name: "Plain", bodies: [("Body1", plain)], color: green),
+            ],
+            occurrences: [place("A", 0, x: 0), place("B", 1, x: 50), place("C", 0, x: 100, turn: .pi / 2)])
+
+        let imported = try Kernel.importSTEP(data, feature: "Import1")
+
+        #expect(imported.faceColors.count == 18)
+        #expect(imported.faceColors.filter { isColour($0, red) }.count == 2)
+        #expect(imported.faceColors.filter { isColour($0, blue) }.count == 2)
+        #expect(imported.faceColors.filter { isColour($0, grey) }.count == 8)
+        #expect(imported.faceColors.filter { isColour($0, green) }.count == 6)
+        // The one red face of each copy is on a copy of the coloured product, not the plain one between them.
+        let faces = try Kernel.topology(of: imported).faces
+        let redX = faces.indices.filter { isColour(imported.faceColors[$0], red) }.map { faces[$0].centroid.x }
+        #expect(redX.allSatisfy { $0 < 40 || $0 > 70 })
+    }
+
+    @Test("Writing face colours adds no extra product to the file")
+    func faceColoursAddNoProducts() throws {
+        let source = try boxWithTwoColouredFaces()
+        let plain = try stepData(products: [
+            STEPProduct(
+                name: "Block", bodies: [("Body1", try Kernel.box(width: 10, depth: 20, height: 30))], color: grey)
+        ])
+        let coloured = try stepData(products: [STEPProduct(name: "Block", bodies: [("Body1", source)], color: grey)])
+
+        func contents(_ data: Data) throws -> STEPContents {
+            try withTemporaryFile("check.step") { url in
+                try data.write(to: url)
+                return try Kernel.readSTEP(from: url)
+            }
+        }
+
+        #expect(try contents(coloured).solids.count == contents(plain).solids.count)
+        #expect(try contents(coloured).names == contents(plain).names)
+    }
+
     @Test("The mesh groups triangles into one run per face colour, after the uncoloured ones")
     func meshColourRuns() throws {
         let data = try twoColouredBoxes()
