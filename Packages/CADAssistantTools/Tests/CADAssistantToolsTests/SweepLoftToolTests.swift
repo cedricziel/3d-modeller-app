@@ -26,4 +26,11 @@ struct SweepLoftToolTests {
                 ruled: true))
         #expect(DocumentListing.summary(loft, body: "Body3") == "loft Bottom → Top regions circle2 ruled → Body3")
     }
+
+    @Test("A kind the feature tools cannot build is refused, not trapped on")
+    func unbuildableKindsAreRefused() {
+        var spec = FeatureSpec()
+        spec.type = "sketch"
+        #expect(throws: ToolError.self) { try spec.kind(given: spec) }
+    }
 }

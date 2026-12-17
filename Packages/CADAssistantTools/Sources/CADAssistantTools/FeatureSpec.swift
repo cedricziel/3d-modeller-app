@@ -258,7 +258,9 @@ struct FeatureSpec: Equatable {
             return .stepImport(stepImport)
         default:
             try given.reject(tools: true, references: true, type: type)
-            let names = Self.shapeDimensions[type] ?? []
+            guard let names = Self.shapeDimensions[type] else {
+                throw ToolError("A \(type) cannot be set through this tool.")
+            }
             if let extra = given.dimensions.keys.sorted().first(where: { !names.contains($0) }) {
                 throw ToolError("A \(type) does not take '\(extra)'; it takes \(names.joined(separator: ", ")).")
             }

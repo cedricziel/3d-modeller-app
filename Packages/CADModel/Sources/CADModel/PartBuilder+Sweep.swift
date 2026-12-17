@@ -61,7 +61,8 @@ extension PartBuilder {
                 switch edge.curve {
                 case .line:
                     return .line(edge.start, edge.end)
-                case .circle where simd_distance(edge.start, edge.end) > PathChain.tolerance:
+                // A closed circular edge starts and ends on one vertex; an arc with a tiny gap is still an arc.
+                case .circle where simd_distance(edge.start, edge.end) > 1e-9:
                     return .arc(start: edge.start, mid: edge.midpoint, end: edge.end)
                 case .circle:
                     guard let center = edge.center, let axis = edge.axis, let radius = edge.radius else { fallthrough }

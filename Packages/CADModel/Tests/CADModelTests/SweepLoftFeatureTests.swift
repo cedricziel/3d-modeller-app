@@ -235,5 +235,16 @@ struct SweepLoftFeatureTests {
         #expect(throws: FeatureError.self) { try PathChain.ordered([circle, line], startingNear: .zero) }
         let branch = square + [.line(SIMD3(10, 0, 0), SIMD3(20, 0, 0))]
         #expect(throws: FeatureError.self) { try PathChain.ordered(branch, startingNear: .zero) }
+        let spurAtStart = square + [.line(SIMD3(0, 0, 0), SIMD3(-10, 0, 0))]
+        #expect(throws: FeatureError.self) { try PathChain.ordered(spurAtStart, startingNear: .zero) }
+    }
+
+    @Test("Path curves that meet within the tolerance share their joint exactly")
+    func snapsJoints() throws {
+        let first = PathSegment.line(SIMD3(0, 0, 0), SIMD3(0, 0, 10))
+        let second = PathSegment.line(SIMD3(0, 0, 10.00005), SIMD3(10, 0, 10.00005))
+        let chain = try PathChain.ordered([first, second], startingNear: .zero)
+
+        #expect(chain == [first, .line(SIMD3(0, 0, 10), SIMD3(10, 0, 10.00005))])
     }
 }
