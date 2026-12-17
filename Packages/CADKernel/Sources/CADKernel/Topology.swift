@@ -20,6 +20,8 @@ public struct FaceInfo: Sendable, Equatable {
     public let axisOrigin: SIMD3<Double>?
     public let axis: SIMD3<Double>?
     public let radius: Double?
+    /// Red, green and blue in 0…1, for a face that carries a colour (see `Solid.faceColors`).
+    public let color: SIMD3<Double>?
 }
 
 public struct EdgeInfo: Sendable, Equatable {
@@ -49,7 +51,9 @@ extension Kernel {
             guard faceShapes.count == solid.faceNames.count else {
                 throw KernelError.operationFailed("match the face names to the faces")
             }
-            let faces = zip(faceShapes, solid.faceNames).map { describeFace($0, names: $1) }
+            let faces = zip(faceShapes, zip(solid.faceNames, solid.faceColors)).map { shape, naming in
+                describeFace(shape, names: naming.0, color: naming.1)
+            }
             let edges = try shape.subShapes(ofType: .edge).map { edge -> EdgeInfo in
                 guard let info = Edge(edge) else { throw KernelError.operationFailed("describe an edge") }
                 var adjacent: [Int] = []
@@ -62,7 +66,7 @@ extension Kernel {
         }
     }
 
-    private static func describeFace(_ shape: Shape, names: [String]) -> FaceInfo {
+    private static func describeFace(_ shape: Shape, names: [String], color: SIMD3<Double>?) -> FaceInfo {
         let face = Face(shape)
         let inertia = shape.surfaceInertia
         var surface = SurfaceKind.other
@@ -105,7 +109,7 @@ extension Kernel {
         }
         return FaceInfo(
             names: names, surface: surface, centroid: centroid, area: inertia?.area ?? 0,
-            normal: normal, axisOrigin: origin, axis: axis, radius: radius)
+            normal: normal, axisOrigin: origin, axis: axis, radius: radius, color: color)
     }
 
     private static func describeEdge(_ edge: Edge, faces: [Int]) -> EdgeInfo {

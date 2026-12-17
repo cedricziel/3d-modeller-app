@@ -11,7 +11,8 @@ extension Kernel {
             let copy = try OCCTSerial.withLock {
                 Solid(
                     shape: try placed(solid.shape, placement),
-                    faceNames: prefixed(solid.faceNames, "\(feature).copy\(index + 2)"))
+                    faceNames: prefixed(solid.faceNames, "\(feature).copy\(index + 2)"),
+                    palette: prefixed(solid.palette, "\(feature).copy\(index + 2)"))
             }
             result = try boolean(.union, result, copy, feature: feature)
         }
@@ -32,9 +33,15 @@ extension Kernel {
             guard let shape = solid.shape.mirrored(planeNormal: simd_normalize(normal), planeOrigin: planeOrigin),
                 shape.isValid
             else { throw KernelError.operationFailed("mirror the solid") }
-            return Solid(shape: shape, faceNames: prefixed(solid.faceNames, "\(feature).image"))
+            return Solid(
+                shape: shape, faceNames: prefixed(solid.faceNames, "\(feature).image"),
+                palette: prefixed(solid.palette, "\(feature).image"))
         }
         return try boolean(.union, solid, image, feature: feature)
+    }
+
+    private static func prefixed(_ palette: [String: SIMD3<Double>], _ prefix: String) -> [String: SIMD3<Double>] {
+        Dictionary(uniqueKeysWithValues: palette.map { ("\(prefix)[\($0.key)]", $0.value) })
     }
 
     /// Wraps every name in `prefix[…]`; a piece number stays the last bracket, `prefix[Plate.top][1]`.
