@@ -18,7 +18,6 @@
 		46F2BAEBD672959A43182191 /* ViewportScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC3E078A1804AE63ED08F94 /* ViewportScene.swift */; };
 		4A1F4945EDD2BA1A2B9E81A8 /* OrbitCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F31C0DE83507BAECFFFEAC /* OrbitCamera.swift */; };
 		521165A128D2584BE448AA8F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7AC13B8AFB6810059AB22A /* ContentView.swift */; };
-		5852879C9EF6EB679E5AAFAD /* ExportCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEBD15FE5C80865136814AD9 /* ExportCommands.swift */; };
 		5B03B08C6B1C796B63A1BFE6 /* CADAssistantTools in Frameworks */ = {isa = PBXBuildFile; productRef = 0EF84F36DC10B512B62FFFB3 /* CADAssistantTools */; };
 		5FA392426CFF200885DD94BA /* JointMotionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79F880036C5BF90B4154030 /* JointMotionView.swift */; };
 		65C6A3586725C22631370CB6 /* FeatureInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 488500E0ED65C12E5916808C /* FeatureInspectorView.swift */; };
@@ -28,10 +27,12 @@
 		92CBCF72AD0E55F6C3ABA6F1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50EEA813F6BE6E6C0F0BE1E8 /* SettingsView.swift */; };
 		940197D7E3C24C8DE097272D /* InspectorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FD0AD72BC495709A3BCFC26 /* InspectorState.swift */; };
 		97A798E2EAD2FB31F6ECDAC0 /* InstanceInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2DC61CADEBAF78C7E027963 /* InstanceInspectorView.swift */; };
+		98E1538832A53494FD08DD5D /* ImportExportCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0303B5D48767F112F213DC14 /* ImportExportCommands.swift */; };
 		9915DBE0DC6741E3233A2126 /* AppearanceDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B7CE4FD8986D67AB8AA8085 /* AppearanceDisplayTests.swift */; };
 		9E466BFBD95A57718CC77CE1 /* CADModelSolvers in Frameworks */ = {isa = PBXBuildFile; productRef = 3BBA500803D418271A0FD2F0 /* CADModelSolvers */; };
 		9E5651D8553FDFF9C19CA558 /* ExportScopeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFEDDCBF6906592370B3530E /* ExportScopeTests.swift */; };
 		A874DAA62EEC6E30A107759B /* OrbitCameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EFCDD190A776BC6EFFB4136 /* OrbitCameraTests.swift */; };
+		B461AFDE8D051745F04E900E /* STEPImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 064AFC2C294582377C59114C /* STEPImport.swift */; };
 		B568219EDFD2F6B91E18F63E /* FeatureDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DBA6D56A9AEEA0376524690 /* FeatureDisplay.swift */; };
 		B69F74F575717171F9080AE3 /* ViewportFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5DFDE87E68FC93F8E89BFB7 /* ViewportFrame.swift */; };
 		B7B9EEB8475AEF7907C98404 /* ViewCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808BB953C46D0137BA76921C /* ViewCommands.swift */; };
@@ -43,6 +44,7 @@
 		DCA230D5524643F73D85E084 /* CADModelDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22BBC70F86C8A8821D8F016 /* CADModelDocumentTests.swift */; };
 		DE18A31C4839F5A95A3A6ADC /* SketchDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC2406D364440B7BDC0892D /* SketchDisplay.swift */; };
 		DE2B6CC5F51DFFE3ED839474 /* JointDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8383A2693DB64751C29EC97F /* JointDriver.swift */; };
+		E2940B9D320D4E67B0D61ADA /* STEPImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49EBAC51D981BEFC7F7E316C /* STEPImportTests.swift */; };
 		E7A65BCB7D99D36D826A1140 /* AssemblyDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5378FF521C0686F41B87CF7A /* AssemblyDisplayTests.swift */; };
 		E8F767102737A727BC5C885E /* InspectorStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4811795C08914EBE88C36C /* InspectorStateTests.swift */; };
 		EA371F2D8FD108B39C20FADC /* ViewportFrameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C3F2E04AA00D8C342CEE1CF /* ViewportFrameTests.swift */; };
@@ -62,6 +64,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0303B5D48767F112F213DC14 /* ImportExportCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportExportCommands.swift; sourceTree = "<group>"; };
+		064AFC2C294582377C59114C /* STEPImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STEPImport.swift; sourceTree = "<group>"; };
 		076C9052B33D923C5ACB0C09 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0B5D07417AC13067E5C3C7F9 /* JointInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JointInspectorView.swift; sourceTree = "<group>"; };
 		1722B0CDFA262E6EA91A096C /* AppearanceSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSection.swift; sourceTree = "<group>"; };
@@ -75,6 +79,7 @@
 		3B7CE4FD8986D67AB8AA8085 /* AppearanceDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceDisplayTests.swift; sourceTree = "<group>"; };
 		3FD0AD72BC495709A3BCFC26 /* InspectorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorState.swift; sourceTree = "<group>"; };
 		488500E0ED65C12E5916808C /* FeatureInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureInspectorView.swift; sourceTree = "<group>"; };
+		49EBAC51D981BEFC7F7E316C /* STEPImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STEPImportTests.swift; sourceTree = "<group>"; };
 		4C3F2E04AA00D8C342CEE1CF /* ViewportFrameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportFrameTests.swift; sourceTree = "<group>"; };
 		50EEA813F6BE6E6C0F0BE1E8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		5378FF521C0686F41B87CF7A /* AssemblyDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssemblyDisplayTests.swift; sourceTree = "<group>"; };
@@ -95,7 +100,6 @@
 		C3472816753BD59DD3D099D2 /* ViewportContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportContent.swift; sourceTree = "<group>"; };
 		C348D3B3408BC57F176142F2 /* 3DModellerApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 3DModellerApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D79F880036C5BF90B4154030 /* JointMotionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JointMotionView.swift; sourceTree = "<group>"; };
-		DEBD15FE5C80865136814AD9 /* ExportCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportCommands.swift; sourceTree = "<group>"; };
 		DF4811795C08914EBE88C36C /* InspectorStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorStateTests.swift; sourceTree = "<group>"; };
 		DFEDDCBF6906592370B3530E /* ExportScopeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportScopeTests.swift; sourceTree = "<group>"; };
 		E2DC61CADEBAF78C7E027963 /* InstanceInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceInspectorView.swift; sourceTree = "<group>"; };
@@ -161,6 +165,7 @@
 				7C272AE103827CB40BD32124 /* JointDriverTests.swift */,
 				1EFCDD190A776BC6EFFB4136 /* OrbitCameraTests.swift */,
 				1CF902A5D2F3F4EC0160C8C4 /* SketchDisplayTests.swift */,
+				49EBAC51D981BEFC7F7E316C /* STEPImportTests.swift */,
 				4C3F2E04AA00D8C342CEE1CF /* ViewportFrameTests.swift */,
 			);
 			path = 3DModellerAppTests;
@@ -169,7 +174,7 @@
 		B8E0F3708F82FEEDC4A2EB4E /* App */ = {
 			isa = PBXGroup;
 			children = (
-				DEBD15FE5C80865136814AD9 /* ExportCommands.swift */,
+				0303B5D48767F112F213DC14 /* ImportExportCommands.swift */,
 				3FD0AD72BC495709A3BCFC26 /* InspectorState.swift */,
 				17993460361E0DC0931AD47F /* ModellerApp.swift */,
 				808BB953C46D0137BA76921C /* ViewCommands.swift */,
@@ -225,6 +230,7 @@
 			children = (
 				9999FB5840E8BD6958F13B0C /* CADModelDocument.swift */,
 				FD9FF27B6031E2366EE4AF9B /* CADModelDocument+Session.swift */,
+				064AFC2C294582377C59114C /* STEPImport.swift */,
 			);
 			path = Document;
 			sourceTree = "<group>";
@@ -348,11 +354,11 @@
 				F7C8C4BD167F2672D2154D64 /* CADModelDocument+Session.swift in Sources */,
 				0D66709B9DC06503A2C37525 /* CADModelDocument.swift in Sources */,
 				521165A128D2584BE448AA8F /* ContentView.swift in Sources */,
-				5852879C9EF6EB679E5AAFAD /* ExportCommands.swift in Sources */,
 				C34090D7B5E5EA9A92F135C2 /* ExportSheet.swift in Sources */,
 				B568219EDFD2F6B91E18F63E /* FeatureDisplay.swift in Sources */,
 				65C6A3586725C22631370CB6 /* FeatureInspectorView.swift in Sources */,
 				EB2E77A9DA5298103727F0CC /* FeatureOutlineView.swift in Sources */,
+				98E1538832A53494FD08DD5D /* ImportExportCommands.swift in Sources */,
 				940197D7E3C24C8DE097272D /* InspectorState.swift in Sources */,
 				97A798E2EAD2FB31F6ECDAC0 /* InstanceInspectorView.swift in Sources */,
 				DE2B6CC5F51DFFE3ED839474 /* JointDriver.swift in Sources */,
@@ -361,6 +367,7 @@
 				683FAE83DCDD77DD017BA2ED /* ModelStatisticsView.swift in Sources */,
 				826056080647BCD726193BE1 /* ModellerApp.swift in Sources */,
 				4A1F4945EDD2BA1A2B9E81A8 /* OrbitCamera.swift in Sources */,
+				B461AFDE8D051745F04E900E /* STEPImport.swift in Sources */,
 				92CBCF72AD0E55F6C3ABA6F1 /* SettingsView.swift in Sources */,
 				DE18A31C4839F5A95A3A6ADC /* SketchDisplay.swift in Sources */,
 				B7B9EEB8475AEF7907C98404 /* ViewCommands.swift in Sources */,
@@ -384,6 +391,7 @@
 				E8F767102737A727BC5C885E /* InspectorStateTests.swift in Sources */,
 				CFA0A9BA8165B7338FBCB35C /* JointDriverTests.swift in Sources */,
 				A874DAA62EEC6E30A107759B /* OrbitCameraTests.swift in Sources */,
+				E2940B9D320D4E67B0D61ADA /* STEPImportTests.swift in Sources */,
 				B7BADF3D799E3131DEB3334E /* SketchDisplayTests.swift in Sources */,
 				EA371F2D8FD108B39C20FADC /* ViewportFrameTests.swift in Sources */,
 			);

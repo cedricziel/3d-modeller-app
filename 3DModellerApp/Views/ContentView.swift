@@ -20,6 +20,7 @@ struct ContentView: View {
     /// The content the user chose; nil follows the document.
     @State private var chosenContent: ViewportContent?
     @State private var isExporting = false
+    @State private var importFailure: String?
 
     init(document: CADModelDocument) {
         self.document = document
@@ -92,6 +93,7 @@ struct ContentView: View {
             setupAssistant()
         }
         .focusedSceneValue(\.exportAction, ExportAction { isExporting = true })
+        .focusedSceneValue(\.importSTEPAction, WindowAction { importSTEP() })
         .focusedSceneValue(\.toggleAssistantAction, WindowAction { toggleAssistant() })
         .focusedSceneValue(\.frameAllAction, WindowAction { framingRequest += 1 })
         .sheet(isPresented: $isExporting) {
@@ -109,6 +111,14 @@ struct ContentView: View {
         }
         .onChange(of: undoManager, initial: true) { _, undoManager in
             document.connect(session, undoManager: undoManager)
+        }
+        .alert(
+            "Can't Import", isPresented: Binding(get: { importFailure != nil }, set: { if !$0 { importFailure = nil } }),
+            presenting: importFailure
+        ) { _ in
+            Button("OK") {}
+        } message: { message in
+            Text(message)
         }
         .alert(
             "Can't Delete", isPresented: Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } }),
@@ -158,6 +168,21 @@ struct ContentView: View {
     private func delete(_ feature: Feature) {
         Task {
             refusal = await session.deleteFeature(id: feature.id)
+        }
+    }
+
+    private func importSTEP() {
+        Task {
+            do throws(STEPImportError) {
+                guard let file = try await STEPImport.chooseFile() else { return }
+                var featureID: UUID?
+                document.edit("Import \(file.name)", undoManager: undoManager) { model in
+                    featureID = STEPImport.add(fileName: file.name, data: file.data, selection: selection, to: &model)
+                }
+                selection = featureID
+            } catch {
+                importFailure = error.message
+            }
         }
     }
 
