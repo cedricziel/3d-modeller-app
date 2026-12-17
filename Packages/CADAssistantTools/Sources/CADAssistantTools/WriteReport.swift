@@ -208,11 +208,14 @@ struct WriteReport {
         var unchanged: [String] = []
         var seen = Set<String>()
         for part in afterResult.parts {
+            let imported = after.parts.first { $0.id == part.id }?.importedBodies() ?? []
             for body in part.bodies {
                 let key = "\(body.name) (\(part.name))"
                 seen.insert(key)
-                let line = Self.describe(body, in: part.name)
-                if Self.isSound(body), let previous = old[key], Self.describe(previous, in: part.name) == line,
+                let isImported = imported.contains(body.name)
+                let line = Self.describe(body, in: part.name, imported: isImported)
+                if Self.isSound(body, imported: isImported), let previous = old[key],
+                    Self.describe(previous, in: part.name, imported: isImported) == line,
                     !featuresChanged(body: body.name, part: part.id)
                 {
                     unchanged.append(key)
@@ -252,19 +255,23 @@ struct WriteReport {
         }
     }
 
-    static func isSound(_ body: BodyResult) -> Bool {
+    /// A STEP import keeps every solid of its file, so an imported body may hold several.
+    static func isSound(_ body: BodyResult, imported: Bool) -> Bool {
         guard let metrics = body.metrics else { return false }
-        return metrics.isValid && metrics.isClosed && metrics.solidCount == 1
+        return metrics.isValid && metrics.isClosed && (metrics.solidCount == 1 || imported && metrics.solidCount > 1)
     }
 
-    static func describe(_ body: BodyResult, in part: String) -> String {
+    static func describe(_ body: BodyResult, in part: String, imported: Bool) -> String {
         let name = "\(body.name) (\(part))"
         guard let metrics = body.metrics else { return "\(name): error: \(body.error ?? "no metrics")" }
         var problems: [String] = []
         if !metrics.isValid { problems.append("invalid shape") }
         if !metrics.isClosed { problems.append("not closed") }
-        if metrics.solidCount != 1 { problems.append("\(metrics.solidCount) solids") }
-        let state = problems.isEmpty ? "valid closed solid" : "problems: \(problems.joined(separator: ", "))"
+        let severalImported = imported && metrics.solidCount > 1
+        if metrics.solidCount != 1 && !severalImported { problems.append("\(metrics.solidCount) solids") }
+        let sound =
+            severalImported ? "valid closed solids (\(metrics.solidCount), from a STEP import)" : "valid closed solid"
+        let state = problems.isEmpty ? sound : "problems: \(problems.joined(separator: ", "))"
         let counts = "\(metrics.faceCount) faces" + (body.topology.map { ", \($0.edges.count) edges" } ?? "")
         let volume = metrics.volume.map { "volume \(Format.number($0)) mm³" } ?? "volume unknown"
         return

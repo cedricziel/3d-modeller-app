@@ -7,6 +7,7 @@ struct FakeBody: Sendable {
     var boundsMin: SIMD3<Double>
     var boundsMax: SIMD3<Double>
     var topology = BodyTopology(faces: [], edges: [])
+    var solidCount = 1
 }
 
 struct FakeKernelError: Error, CustomStringConvertible {
@@ -180,11 +181,14 @@ struct FakeKernel: GeometryKernel {
 
     /// Reads data of the form `cube <edge>`, a cube of that edge at the placement; anything else is not STEP.
     func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> FakeBody {
-        let text = String(decoding: data, as: UTF8.self)
-        guard text.hasPrefix("cube "), let edge = Double(text.dropFirst(5)), edge > 0 else {
-            throw FakeKernelError(description: "not STEP data")
-        }
-        return body(volume: edge * edge * edge, size: SIMD3(repeating: edge), at: placement)
+        // "cube <edge>", or "cube <edge> <count>" for a file of several solids.
+        let words = String(decoding: data, as: UTF8.self).split(separator: " ")
+        guard words.count == 2 || words.count == 3, words[0] == "cube", let edge = Double(words[1]), edge > 0,
+            let count = words.count == 3 ? Int(words[2]) : 1, count > 0
+        else { throw FakeKernelError(description: "not STEP data") }
+        var result = body(volume: edge * edge * edge, size: SIMD3(repeating: edge), at: placement)
+        result.solidCount = count
+        return result
     }
 
     /// A body as big as the profile with a side face per curve; the volume is the number of path curves.
@@ -208,7 +212,8 @@ struct FakeKernel: GeometryKernel {
 
     func metrics(of body: FakeBody) throws -> BodyMetrics {
         BodyMetrics(
-            volume: body.volume, boundsMin: body.boundsMin, boundsMax: body.boundsMax, faceCount: 6, solidCount: 1,
+            volume: body.volume, boundsMin: body.boundsMin, boundsMax: body.boundsMax, faceCount: 6,
+            solidCount: body.solidCount,
             isValid: true, isClosed: true)
     }
 

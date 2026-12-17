@@ -22,6 +22,24 @@ struct BodyNamingTests {
         #expect(part.createdBodies() == ["Body1": a.id, "Body2": b.id, "Body3": d.id])
     }
 
+    @Test("Bodies a STEP import creates or joins into are imported, unless it is suppressed; a cut or intersect is not")
+    func importedBodies() {
+        func step(_ name: String, _ operation: SolidOperation, suppressed: Bool = false) -> Feature {
+            Feature(
+                name: name, suppressed: suppressed,
+                kind: .stepImport(STEPImportFeature(fileName: "a.step", data: Data([1]), operation: operation)))
+        }
+        let part = Part(
+            name: "P",
+            features: [
+                box("A"), step("I1", .newBody), box("B"), step("I2", .join("Body1")),
+                step("I3", .newBody, suppressed: true), box("C"), step("I4", .cut("Body5")),
+                step("I5", .intersect("Body5")),
+            ])
+
+        #expect(part.importedBodies() == ["Body1", "Body2"])
+    }
+
     @Test("Each feature names the body it creates or changes, matching the rebuild")
     func affectedBodies() async throws {
         let a = box("A")

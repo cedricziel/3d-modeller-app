@@ -10,7 +10,7 @@ import Testing
 struct STEPImportFeatureToolTests {
     private let data = Data("cube 10".utf8)
 
-    private func harness() -> Harness {
+    private func harness(data: Data? = nil) -> Harness {
         Harness(
             CADDocument(parts: [
                 Part(
@@ -18,7 +18,8 @@ struct STEPImportFeatureToolTests {
                     features: [
                         Fixtures.box("Base", 40, 40, 5),
                         Feature(
-                            name: "Import1", kind: .stepImport(STEPImportFeature(fileName: "cube.step", data: data))),
+                            name: "Import1",
+                            kind: .stepImport(STEPImportFeature(fileName: "cube.step", data: data ?? self.data))),
                     ])
             ]))
     }
@@ -56,5 +57,16 @@ struct STEPImportFeatureToolTests {
         let refusal = try await harness().refused("edit_feature", ["feature": "Import1", "width": 3])
 
         #expect(refusal?.contains("A STEP import does not take 'width'") == true)
+    }
+
+    @Test("A body imported from a file of several solids is reported as sound")
+    func severalSolids() async throws {
+        let harness = harness(data: Data("cube 10 3".utf8))
+
+        let result = try await harness.call(
+            "edit_feature", ["feature": "Import1", "placement": ["translation": ["z": 5]]])
+
+        #expect(result.success)
+        #expect(result.message.contains("Body2 (Plate): valid closed solids (3, from a STEP import), 6 faces"))
     }
 }
