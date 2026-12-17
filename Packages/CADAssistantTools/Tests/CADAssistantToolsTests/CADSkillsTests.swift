@@ -42,7 +42,7 @@ struct CADSkillsTests {
     func joints() throws {
         let body = try #require(CADSkills.library.skill(named: "joints")).body
         #expect(body.hasPrefix("## Joints (mating)\n"))
-        #expect(body.contains("flip: true when the two axes point the same way"))
+        #expect(body.contains("however it was built") && body.contains("flip: true; leave it off only to turn the bolt over"))
         #expect(!body.contains("use flip if the axes point opposite ways"))
         #expect(body.contains("## Motion\n"))
         #expect(body.contains("move_joint(joint, value)"))
