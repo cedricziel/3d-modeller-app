@@ -10,7 +10,7 @@ struct ModellerApp: App {
         }
         .defaultSize(width: 1440, height: 860)
         .commands {
-            ExportCommands()
+            ImportExportCommands()
             SidebarCommands()
             InspectorCommands()
             ViewCommands()
