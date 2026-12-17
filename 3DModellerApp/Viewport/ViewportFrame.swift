@@ -26,11 +26,20 @@ struct SceneBounds: Equatable {
 }
 
 extension BodyMesh {
+    /// With colour runs, material 0 is for the uncoloured triangles and material `n` for run `n - 1`.
     var meshDescriptor: MeshDescriptor {
         var descriptor = MeshDescriptor(name: "body")
         descriptor.positions = MeshBuffer(positions.map(ViewportFrame.scenePosition))
         descriptor.normals = MeshBuffer(normals.map(ViewportFrame.sceneDirection))
         descriptor.primitives = .triangles(indices)
+        if !colorRuns.isEmpty {
+            var materials = [UInt32](repeating: 0, count: triangleCount)
+            for (run, colorRun) in colorRuns.enumerated() {
+                let end = min(colorRun.firstTriangle + colorRun.triangleCount, triangleCount)
+                for triangle in colorRun.firstTriangle..<end { materials[triangle] = UInt32(run + 1) }
+            }
+            descriptor.materials = .perFace(materials)
+        }
         return descriptor
     }
 }
