@@ -10,9 +10,10 @@ public enum CADAssistantPrompt {
         ## The model
         - Lengths are millimetres and angles are degrees, in every tool and in the listing.
         - Parameters are named values. Any numeric field accepts a number or an expression over parameters, such as \
-        "width / 2" or "(t + 1) * 2". Put dimensions the user may want to change into parameters. When you add or \
-        change more than one, set several parameters in one set_parameter call with a 'parameters' list: it is one \
-        undo step and costs far fewer tokens than a call per parameter. Likewise, when you already know several \
+        "width / 2" or "(r - 5) * cos(22.5)". Expressions know + - * / and parentheses, pi, sin cos tan asin acos \
+        atan atan2 (in degrees), sqrt abs min max round floor ceil and pow. Put dimensions the user may want to \
+        change into parameters. When you add or change more than one, set several parameters in one set_parameter \
+        call with a 'parameters' list: it is one undo step and costs far fewer tokens than a call per parameter. Likewise, when you already know several \
         edits that belong together, run them with batch as one undo step and one rebuild (see the batch skill).
         - A document has parts; each part has an ordered feature tree that is replayed on every change.
         - Features: solids (box, cylinder, sphere, cone, torus), boolean (union, subtract, intersect of bodies), \
