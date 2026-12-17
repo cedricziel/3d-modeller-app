@@ -104,6 +104,33 @@ struct AssemblyMeasureTests {
                 "Lid (Plate/Body1): 1 of 6 faces match \"normal +Z\"\n  Box.top  plane  centre (30, 20, 30)"))
     }
 
+    @Test("find_geometry filters a turned instance in assembly coordinates; a joint's filter in its part's own")
+    func filterCoordinates() async throws {
+        let plate = Part(name: "Plate", features: [Fixtures.box("Box", 60, 40, 10)])
+        let turned = Placement(translation: Vector3(0, 100, 0), rotationAxis: Vector3(1, 0, 0), rotationDegrees: 90)
+        let harness = Harness(
+            CADDocument(
+                parts: [plate],
+                assembly: Assembly(instances: [
+                    Instance(name: "Base", part: plate.id, grounded: true),
+                    Instance(name: "Lid", part: plate.id, placement: turned),
+                ])))
+        try await harness.session.rebuild()
+        let up: [String: JSONValue] = ["instance": "Lid", "kind": "faces", "filter": "normal +Z"]
+
+        let before = try await harness.call("find_geometry", up)
+        _ = try await harness.call(
+            "add_joint",
+            [
+                "kind": "fixed", "a": ["instance": "Base", "face": "Box.top"],
+                "b": ["instance": "Lid", "face": "normal -Z"],
+            ])
+        let after = try await harness.call("find_geometry", up)
+
+        #expect(before.message.contains("\n  Box.back  plane"), "\(before.message)")
+        #expect(after.message.contains("\n  Box.top  plane  centre (30, 20, 20)"), "\(after.message)")
+    }
+
     @Test("render_views shows the assembly by default, the parts on request")
     func renderAssembly() async throws {
         let harness = try await plates(lidAt: 20)
