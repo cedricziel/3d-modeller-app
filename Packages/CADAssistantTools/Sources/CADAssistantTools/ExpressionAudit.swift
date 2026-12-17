@@ -95,6 +95,18 @@ extension FeatureKind {
                     + axis.scalarFields("axis")
             }
         case .mirror(let mirror): [("plane.offset", mirror.plane.offset)]
+        case .hole(let hole):
+            [("diameter", hole.diameter)] + (hole.depth.map { [("depth", $0)] } ?? [])
+                + hole.positions.enumerated().flatMap { index, position in
+                    [("positions[\(index)].x", position.x), ("positions[\(index)].y", position.y)]
+                }
+                + {
+                    switch hole.head {
+                    case .plain: []
+                    case .counterbore(let diameter, let depth): [("head.diameter", diameter), ("head.depth", depth)]
+                    case .countersink(let diameter, let angle): [("head.diameter", diameter), ("head.angle", angle)]
+                    }
+                }() + Self.filterFields("face", [hole.face])
         }
     }
 

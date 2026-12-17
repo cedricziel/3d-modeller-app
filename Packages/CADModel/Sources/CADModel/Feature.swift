@@ -34,6 +34,7 @@ public enum FeatureKind: Sendable, Hashable {
     case revolve(RevolveFeature)
     case pattern(PatternFeature)
     case mirror(MirrorFeature)
+    case hole(HoleFeature)
 }
 
 public struct PrimitiveFeature: Sendable, Hashable {
@@ -108,6 +109,48 @@ public struct MirrorFeature: Sendable, Hashable {
         self.body = body
         self.plane = plane
     }
+}
+
+/// Drills holes into a planar face of a body, one at each position.
+public struct HoleFeature: Sendable, Hashable {
+    public var body: String
+    public var face: GeometryReference
+    /// Points in the face's plane, in the coordinates a sketch on that face would use.
+    public var positions: [HolePosition]
+    public var diameter: Scalar
+    /// How deep each hole goes below the face; nil goes through the whole body.
+    public var depth: Scalar?
+    public var head: HoleHead
+
+    public init(
+        body: String, face: GeometryReference, positions: [HolePosition], diameter: Scalar, depth: Scalar? = nil,
+        head: HoleHead = .plain
+    ) {
+        self.body = body
+        self.face = face
+        self.positions = positions
+        self.diameter = diameter
+        self.depth = depth
+        self.head = head
+    }
+}
+
+public struct HolePosition: Codable, Sendable, Hashable {
+    public var x: Scalar
+    public var y: Scalar
+
+    public init(_ x: Scalar, _ y: Scalar) {
+        self.x = x
+        self.y = y
+    }
+}
+
+/// What widens the top of each hole.
+public enum HoleHead: Sendable, Hashable {
+    case plain
+    case counterbore(diameter: Scalar, depth: Scalar)
+    /// A cone `diameter` wide at the face, with `angle` degrees between its sides.
+    case countersink(diameter: Scalar, angle: Scalar)
 }
 
 /// Rounds the referenced edges of a body.
@@ -185,7 +228,7 @@ extension FeatureKind {
         case .primitive(let primitive): primitive.operation
         case .extrude(let extrude): extrude.operation
         case .revolve(let revolve): revolve.operation
-        case .boolean, .transform, .fillet, .chamfer, .shell, .sketch, .pattern, .mirror: nil
+        case .boolean, .transform, .fillet, .chamfer, .shell, .sketch, .pattern, .mirror, .hole: nil
         }
     }
 
@@ -209,6 +252,7 @@ extension FeatureKind {
         case .shell(let shell): shell.body
         case .pattern(let pattern): pattern.body
         case .mirror(let mirror): mirror.body
+        case .hole(let hole): hole.body
         }
     }
 
@@ -218,6 +262,7 @@ extension FeatureKind {
         case .fillet(let fillet): fillet.edges
         case .chamfer(let chamfer): chamfer.edges
         case .shell(let shell): shell.faces
+        case .hole(let hole): [hole.face]
         case .sketch(let sketch):
             if case .face(_, let face, _) = sketch.plane { [face] } else { [] }
         case .mirror(let mirror):
@@ -245,6 +290,9 @@ extension FeatureKind {
         case .shell(var shell):
             shell.faces = rename(shell.faces)
             self = .shell(shell)
+        case .hole(var hole):
+            hole.face = hole.face.renamingFeature(old, to: new)
+            self = .hole(hole)
         case .sketch(var sketch):
             if case .face(let body, let face, let offset) = sketch.plane {
                 sketch.plane = .face(body: body, face: face.renamingFeature(old, to: new), offset: offset)

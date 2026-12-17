@@ -37,6 +37,7 @@ extension FeatureKind {
         case .chamfer(let chamfer): [chamfer.body]
         case .shell(let shell): [shell.body]
         case .pattern(let pattern): [pattern.body]
+        case .hole(let hole): [hole.body]
         case .mirror(let mirror):
             if case .face(let body, _, _) = mirror.plane, body != mirror.body {
                 [mirror.body, body]
@@ -91,6 +92,9 @@ extension FeatureKind {
         case .pattern(var pattern):
             pattern.body = rename(pattern.body)
             self = .pattern(pattern)
+        case .hole(var hole):
+            hole.body = rename(hole.body)
+            self = .hole(hole)
         case .mirror(var mirror):
             mirror.body = rename(mirror.body)
             if case .face(let body, let face, let offset) = mirror.plane {

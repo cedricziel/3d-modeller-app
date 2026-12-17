@@ -96,7 +96,22 @@ public enum DocumentListing {
             }
         case .mirror(let mirror):
             return "mirror \(mirror.body) across \(planeText(mirror.plane))" + arrow
+        case .hole(let hole):
+            return holeSummary(hole) + arrow
         }
+    }
+
+    private static func holeSummary(_ hole: HoleFeature) -> String {
+        let o = Format.operand
+        let depth = hole.depth.map { "depth \(o($0))" } ?? "through"
+        let positions = hole.positions.map { "(\(o($0.x)), \(o($0.y)))" }.joined(separator: ", ")
+        var text = "hole ⌀\(o(hole.diameter)) \(depth) into \(hole.face) of \(hole.body) at \(positions)"
+        switch hole.head {
+        case .plain: break
+        case .counterbore(let diameter, let depth): text += ", counterbore ⌀\(o(diameter)) depth \(o(depth))"
+        case .countersink(let diameter, let angle): text += ", countersink ⌀\(o(diameter)) \(o(angle))°"
+        }
+        return text
     }
 
     /// Names as written, filters in quotes, separated by semicolons because edge names contain commas.

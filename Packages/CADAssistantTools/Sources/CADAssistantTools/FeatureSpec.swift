@@ -91,6 +91,7 @@ struct FeatureSpec: Equatable {
         case .revolve(let revolve): setRevolve(revolve)
         case .pattern(let pattern): setPattern(pattern)
         case .mirror(let mirror): setMirror(mirror)
+        case .hole: type = "hole"
         }
     }
 
