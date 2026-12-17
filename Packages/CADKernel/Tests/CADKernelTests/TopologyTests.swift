@@ -43,6 +43,7 @@ struct TopologyTests {
         #expect(approx(side.radius ?? 0, 2))
         #expect(approx(abs(side.axis?.z ?? 0), 1))
         #expect(side.normal == nil)
+        #expect(approx(side.axisOrigin ?? .zero, SIMD3(1, 1, 2.5)), "the axis point nearest the face's centroid")
 
         let circles = topology.edges.filter { $0.curve == .circle }
         #expect(circles.count == 2)
@@ -51,6 +52,17 @@ struct TopologyTests {
         #expect(approx(top.center ?? .zero, SIMD3(1, 1, 5)))
         #expect(approx(abs(top.axis?.z ?? 0), 1))
         #expect(approx(top.length, 4 * .pi))
+    }
+
+    @Test("A cone face reports the axis point nearest its centroid")
+    func coneAxisPoint() throws {
+        let cone = try Kernel.cone(
+            bottomRadius: 4, topRadius: 2, height: 6, placement: Placement(translation: SIMD3(0, 0, -100)), feature: "C")
+        let side = try face("C.side", in: cone)
+        #expect(side.surface == .cone)
+        let origin = try #require(side.axisOrigin)
+        #expect(approx(SIMD3(origin.x, origin.y, 0), .zero))
+        #expect(approx(origin.z, side.centroid.z))
     }
 
     @Test("A sphere face reports its centre and radius")

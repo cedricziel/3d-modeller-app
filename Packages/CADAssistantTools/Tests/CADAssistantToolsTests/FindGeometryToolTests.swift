@@ -78,7 +78,7 @@ struct FindGeometryToolTests {
 
         #expect(
             faces.message.contains(
-                "Hole.side  cylinder  centre (30, 20, 5)  axis (0, 0, 1) through (30, 20, 0)  r=2.75"))
+                "Hole.side  cylinder  centre (30, 20, 5)  axis (0, 0, 1) through (30, 20, 5)  r=2.75"))
         #expect(edges.message.contains("edge(Hole.side, Plate.top)  circle  r=2.75  centre (30, 20, 10)"))
     }
 }
