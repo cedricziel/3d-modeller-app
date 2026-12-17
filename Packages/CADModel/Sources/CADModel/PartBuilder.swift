@@ -164,6 +164,11 @@ struct PartBuilder<Kernel: GeometryKernel> {
             store(
                 try kernelCall { try kernel.pattern(original, copies: copies, feature: feature.name) },
                 as: pattern.body)
+        case .hole(let hole):
+            let original = try body(named: hole.body)
+            let tool = try holeTool(hole, in: original, feature: feature.name)
+            store(
+                try kernelCall { try kernel.boolean(.subtract, original, tool, feature: feature.name) }, as: hole.body)
         case .mirror(let mirror):
             let original = try body(named: mirror.body)
             let plane = try frame(of: mirror.plane, role: "the mirror plane")

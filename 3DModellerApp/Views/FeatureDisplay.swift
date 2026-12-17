@@ -27,6 +27,7 @@ extension FeatureKind {
         case .revolve: "Revolve"
         case .pattern: "Pattern"
         case .mirror: "Mirror"
+        case .hole: "Hole"
         }
     }
 
@@ -50,6 +51,7 @@ extension FeatureKind {
         case .revolve: "arrow.triangle.2.circlepath"
         case .pattern: "square.grid.3x1.below.line.grid.1x2"
         case .mirror: "arrow.left.and.right.righttriangle.left.righttriangle.right"
+        case .hole: "circle.dotted"
         }
     }
 
@@ -128,6 +130,23 @@ extension FeatureKind {
                 FeatureProperty(label: "Body", value: mirror.body),
                 FeatureProperty(label: "Plane", value: mirror.plane.label),
             ]
+        case .hole(let hole):
+            var properties = [
+                FeatureProperty(label: "Body", value: hole.body),
+                FeatureProperty(label: "Face", value: hole.face.description),
+                FeatureProperty(
+                    label: "Positions", value: hole.positions.map { "(\($0.x), \($0.y))" }.joined(separator: ", ")),
+                FeatureProperty(label: "Diameter", value: hole.diameter.description),
+                FeatureProperty(label: "Depth", value: hole.depth?.description ?? "Through all"),
+            ]
+            switch hole.head {
+            case .plain: break
+            case .counterbore(let diameter, let depth):
+                properties.append(FeatureProperty(label: "Counterbore", value: "⌀\(diameter), depth \(depth)"))
+            case .countersink(let diameter, let angle):
+                properties.append(FeatureProperty(label: "Countersink", value: "⌀\(diameter), \(angle)°"))
+            }
+            return properties
         }
     }
 }

@@ -3,14 +3,14 @@ extension FeatureKind: Codable {
         case type, width, depth, height, radius, bottomRadius, topRadius, majorRadius, minorRadius
         case placement, operation, target, tools, body, edges, faces, distance, thickness
         case plane, entities, constraints, sketch, regions, extent, reversed, axis, angle
-        case count, layout, direction, spacing, origin
+        case count, layout, direction, spacing, origin, positions, diameter, head, face
     }
 
     private enum LayoutName: String, Codable { case linear, circular }
 
     private enum KindName: String, Codable {
         case box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, sketch, extrude, revolve
-        case pattern, mirror
+        case pattern, mirror, hole
     }
 
     public init(from decoder: any Decoder) throws {
@@ -69,6 +69,16 @@ extension FeatureKind: Codable {
             self = .pattern(
                 PatternFeature(
                     body: try container.decode(String.self, forKey: .body), layout: layout, count: try scalar(.count)))
+            return
+        case .hole:
+            self = .hole(
+                HoleFeature(
+                    body: try container.decode(String.self, forKey: .body),
+                    face: try container.decode(GeometryReference.self, forKey: .face),
+                    positions: try container.decode([HolePosition].self, forKey: .positions),
+                    diameter: try scalar(.diameter),
+                    depth: try container.decodeIfPresent(Scalar.self, forKey: .depth),
+                    head: try container.decodeIfPresent(HoleHead.self, forKey: .head) ?? .plain))
             return
         case .mirror:
             self = .mirror(
@@ -159,6 +169,14 @@ extension FeatureKind: Codable {
                 try container.encode(axis, forKey: .axis)
                 try container.encode(angle, forKey: .angle)
             }
+        case .hole(let hole):
+            try container.encode(KindName.hole, forKey: .type)
+            try container.encode(hole.body, forKey: .body)
+            try container.encode(hole.face, forKey: .face)
+            try container.encode(hole.positions, forKey: .positions)
+            try container.encode(hole.diameter, forKey: .diameter)
+            try container.encodeIfPresent(hole.depth, forKey: .depth)
+            if hole.head != .plain { try container.encode(hole.head, forKey: .head) }
         case .mirror(let mirror):
             try container.encode(KindName.mirror, forKey: .type)
             try container.encode(mirror.body, forKey: .body)
@@ -242,5 +260,42 @@ extension SolidOperation: Codable {
             }
         try container.encode(mode, forKey: .mode)
         try container.encodeIfPresent(targetBody, forKey: .body)
+    }
+}
+
+extension HoleHead: Codable {
+    private enum CodingKeys: String, CodingKey { case kind, diameter, depth, angle }
+    private enum Kind: String, Codable { case plain, counterbore, countersink }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(Kind.self, forKey: .kind) {
+        case .plain:
+            self = .plain
+        case .counterbore:
+            self = .counterbore(
+                diameter: try container.decode(Scalar.self, forKey: .diameter),
+                depth: try container.decode(Scalar.self, forKey: .depth))
+        case .countersink:
+            self = .countersink(
+                diameter: try container.decode(Scalar.self, forKey: .diameter),
+                angle: try container.decodeIfPresent(Scalar.self, forKey: .angle) ?? 90)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .plain:
+            try container.encode(Kind.plain, forKey: .kind)
+        case .counterbore(let diameter, let depth):
+            try container.encode(Kind.counterbore, forKey: .kind)
+            try container.encode(diameter, forKey: .diameter)
+            try container.encode(depth, forKey: .depth)
+        case .countersink(let diameter, let angle):
+            try container.encode(Kind.countersink, forKey: .kind)
+            try container.encode(diameter, forKey: .diameter)
+            try container.encode(angle, forKey: .angle)
+        }
     }
 }
