@@ -18,9 +18,8 @@ public struct MessageBubbleView: View {
 
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
                 if showsTextBubble {
-                    Text(formattedContent)
+                    content
                         .foregroundStyle(textColor)
-                        .textSelection(.enabled)
                         .padding(theme.bubblePadding)
                         .background(backgroundColor)
                         .clipShape(RoundedRectangle(cornerRadius: theme.bubbleCornerRadius))
@@ -41,6 +40,18 @@ public struct MessageBubbleView: View {
             if message.role == .assistant || message.role == .system {
                 Spacer(minLength: 60)
             }
+        }
+    }
+
+    /// Assistant replies render block markdown; what the user typed keeps its line breaks and only its inline
+    /// styling.
+    @ViewBuilder
+    private var content: some View {
+        if message.role == .user {
+            Text(formattedContent)
+                .textSelection(.enabled)
+        } else {
+            MarkdownView(message.content, font: theme.messageFont)
         }
     }
 
