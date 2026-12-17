@@ -102,7 +102,8 @@ public enum ViewRenderer {
         var colours = [SIMD3<Float>](repeating: bodyColour, count: mesh.triangleCount)
         for run in mesh.colorRuns {
             let first = max(0, run.firstTriangle)
-            let end = min(run.firstTriangle + run.triangleCount, colours.count)
+            let (sum, overflow) = run.firstTriangle.addingReportingOverflow(max(0, run.triangleCount))
+            let end = overflow ? colours.count : min(sum, colours.count)
             guard first < end else { continue }
             for triangle in first..<end { colours[triangle] = run.color }
         }

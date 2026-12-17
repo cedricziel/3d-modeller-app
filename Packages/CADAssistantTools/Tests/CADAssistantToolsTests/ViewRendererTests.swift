@@ -118,7 +118,11 @@ struct ViewRendererTests {
     @Test("A run beyond the last triangle is ignored instead of crashing")
     func runPastTheEnd() {
         var mesh = Self.boxMesh(SIMD3(10, 10, 10))
-        mesh.colorRuns = [BodyMesh.ColorRun(color: Self.red, firstTriangle: 12, triangleCount: 5)]
+        mesh.colorRuns = [
+            BodyMesh.ColorRun(color: Self.red, firstTriangle: 12, triangleCount: 5),
+            BodyMesh.ColorRun(color: Self.red, firstTriangle: Int.max, triangleCount: 1),
+            BodyMesh.ColorRun(color: Self.red, firstTriangle: Int.min, triangleCount: -1),
+        ]
 
         let image = image(mesh, .top)
 
