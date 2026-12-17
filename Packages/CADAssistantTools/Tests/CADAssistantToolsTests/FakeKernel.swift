@@ -178,6 +178,15 @@ struct FakeKernel: GeometryKernel {
         FakeBody(volume: angleDegrees, boundsMin: .zero, boundsMax: SIMD3(1, 1, 1))
     }
 
+    /// Reads data of the form `cube <edge>`, a cube of that edge at the placement; anything else is not STEP.
+    func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> FakeBody {
+        let text = String(decoding: data, as: UTF8.self)
+        guard text.hasPrefix("cube "), let edge = Double(text.dropFirst(5)), edge > 0 else {
+            throw FakeKernelError(description: "not STEP data")
+        }
+        return body(volume: edge * edge * edge, size: SIMD3(repeating: edge), at: placement)
+    }
+
     func topology(of body: FakeBody) throws -> BodyTopology {
         body.topology
     }

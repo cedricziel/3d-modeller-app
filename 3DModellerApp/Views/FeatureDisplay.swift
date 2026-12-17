@@ -28,6 +28,7 @@ extension FeatureKind {
         case .pattern: "Pattern"
         case .mirror: "Mirror"
         case .hole: "Hole"
+        case .stepImport: "STEP Import"
         }
     }
 
@@ -52,6 +53,7 @@ extension FeatureKind {
         case .pattern: "square.grid.3x1.below.line.grid.1x2"
         case .mirror: "arrow.left.and.right.righttriangle.left.righttriangle.right"
         case .hole: "circle.dotted"
+        case .stepImport: "square.and.arrow.down"
         }
     }
 
@@ -147,6 +149,13 @@ extension FeatureKind {
                 properties.append(FeatureProperty(label: "Countersink", value: "⌀\(diameter), \(angle)°"))
             }
             return properties
+        case .stepImport(let stepImport):
+            return [
+                FeatureProperty(
+                    label: "File",
+                    value: "\(stepImport.fileName) (\(stepImport.data.count.formatted(.byteCount(style: .file))))")
+            ] + stepImport.placement.properties
+                + [FeatureProperty(label: "Operation", value: stepImport.operation.label)]
         }
     }
 }

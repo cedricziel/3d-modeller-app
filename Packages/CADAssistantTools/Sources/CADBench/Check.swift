@@ -22,7 +22,7 @@ public struct BodySelector: Sendable, Equatable, CustomStringConvertible {
 
 public enum FeatureType: String, Sendable, Codable, CaseIterable {
     case box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, sketch, extrude, revolve
-    case pattern, mirror, hole
+    case pattern, mirror, hole, stepImport
 
     public init(_ kind: FeatureKind) {
         switch kind {
@@ -37,6 +37,7 @@ public enum FeatureType: String, Sendable, Codable, CaseIterable {
         case .pattern: self = .pattern
         case .mirror: self = .mirror
         case .hole: self = .hole
+        case .stepImport: self = .stepImport
         case .primitive(let primitive):
             switch primitive.shape {
             case .box: self = .box

@@ -47,7 +47,7 @@ extension FeatureSpec {
         setOperation(revolve.operation)
     }
 
-    private mutating func setOperation(_ solidOperation: SolidOperation) {
+    mutating func setOperation(_ solidOperation: SolidOperation) {
         switch solidOperation {
         case .newBody: operation = "newBody"
         case .join(let target): (operation, body) = ("join", target)

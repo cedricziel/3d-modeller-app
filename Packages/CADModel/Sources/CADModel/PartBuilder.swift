@@ -176,6 +176,15 @@ struct PartBuilder<Kernel: GeometryKernel> {
                 try kernelCall {
                     try kernel.mirror(original, planeOrigin: plane.origin, normal: plane.normal, feature: feature.name)
                 }, as: mirror.body)
+        case .stepImport(let stepImport):
+            let target = try stepImport.operation.targetBody.map { (name) throws(Stop) in try body(named: name) }
+            let placement = try resolve(stepImport.placement)
+            let solid = try kernelCall {
+                try kernel.importSTEP(stepImport.data, placement: placement, feature: feature.name)
+            }
+            try combine(
+                solid, into: target, stepImport.operation, newBody: newBody, frame: RigidTransform(placement),
+                feature: feature.name)
         case .sketch(let sketch):
             try buildSketch(sketch, feature: feature)
         case .extrude(let extrude):

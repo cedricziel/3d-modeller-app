@@ -53,6 +53,8 @@ struct FeatureSpec: Equatable {
     var plane: String?
     var positions: [HolePosition]?
     var head: HoleHead?
+    /// The file of a STEP import, which only import_step sets.
+    var importedFile: STEPImportFeature?
 
     init() {}
 
@@ -68,12 +70,7 @@ struct FeatureSpec: Equatable {
             }
             dimensions = Dictionary(uniqueKeysWithValues: primitive.shape.scalarFields)
             setPlacement(primitive.placement)
-            switch primitive.operation {
-            case .newBody: operation = "newBody"
-            case .join(let target): (operation, body) = ("join", target)
-            case .cut(let target): (operation, body) = ("cut", target)
-            case .intersect(let target): (operation, body) = ("intersect", target)
-            }
+            setOperation(primitive.operation)
         case .boolean(let boolean):
             (type, operation, body, tools) = ("boolean", boolean.operation.rawValue, boolean.target, boolean.tools)
         case .transform(let transform):
@@ -94,6 +91,10 @@ struct FeatureSpec: Equatable {
         case .pattern(let pattern): setPattern(pattern)
         case .mirror(let mirror): setMirror(mirror)
         case .hole(let hole): setHole(hole)
+        case .stepImport(let stepImport):
+            (type, importedFile) = ("stepImport", stepImport)
+            setPlacement(stepImport.placement)
+            setOperation(stepImport.operation)
         }
     }
 
@@ -247,6 +248,12 @@ struct FeatureSpec: Equatable {
             return try mirrorKind(given: given)
         case "hole":
             return try holeKind(given: given)
+        case "stepImport":
+            try given.reject(dimensions: true, tools: true, references: true, type: "STEP import")
+            guard var stepImport = importedFile else { throw ToolError("Use import_step to import a STEP file.") }
+            stepImport.placement = placement
+            stepImport.operation = try solidOperation(given: given)
+            return .stepImport(stepImport)
         default:
             try given.reject(tools: true, references: true, type: type)
             let names = Self.shapeDimensions[type] ?? []

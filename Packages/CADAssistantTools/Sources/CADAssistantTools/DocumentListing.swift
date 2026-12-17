@@ -98,6 +98,9 @@ public enum DocumentListing {
             return "mirror \(mirror.body) across \(planeText(mirror.plane))" + arrow
         case .hole(let hole):
             return holeSummary(hole) + arrow
+        case .stepImport(let stepImport):
+            return "STEP import \"\(stepImport.fileName)\" \(location(stepImport.placement))"
+                + operationText(stepImport.operation) + arrow
         }
     }
 

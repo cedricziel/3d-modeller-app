@@ -1,3 +1,4 @@
+import Foundation
 import CADKernel
 import CADModel
 import simd
@@ -68,6 +69,10 @@ public struct OCCTGeometryKernel: GeometryKernel {
         -> Solid
     {
         try Kernel.mirror(body, planeOrigin: planeOrigin, normal: normal, feature: feature)
+    }
+
+    public func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> Solid {
+        try Kernel.importSTEP(data, placement: CADKernel.Placement(placement), feature: feature)
     }
 
     public func fillet(_ body: Solid, edges: [Int], radius: Double, feature: String) throws -> Solid {

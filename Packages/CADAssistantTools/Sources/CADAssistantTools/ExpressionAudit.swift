@@ -95,6 +95,7 @@ extension FeatureKind {
                     + axis.scalarFields("axis")
             }
         case .mirror(let mirror): [("plane.offset", mirror.plane.offset)]
+        case .stepImport(let stepImport): stepImport.placement.scalarFields
         case .hole(let hole):
             [("diameter", hole.diameter)] + (hole.depth.map { [("depth", $0)] } ?? [])
                 + hole.positions.enumerated().flatMap { index, position in

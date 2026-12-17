@@ -1,16 +1,18 @@
+import Foundation
+
 extension FeatureKind: Codable {
     private enum CodingKeys: String, CodingKey {
         case type, width, depth, height, radius, bottomRadius, topRadius, majorRadius, minorRadius
         case placement, operation, target, tools, body, edges, faces, distance, thickness
         case plane, entities, constraints, sketch, regions, extent, reversed, axis, angle
-        case count, layout, direction, spacing, origin, positions, diameter, head, face
+        case count, layout, direction, spacing, origin, positions, diameter, head, face, fileName, data
     }
 
     private enum LayoutName: String, Codable { case linear, circular }
 
     private enum KindName: String, Codable {
         case box, cylinder, sphere, cone, torus, boolean, transform, fillet, chamfer, shell, sketch, extrude, revolve
-        case pattern, mirror, hole
+        case pattern, mirror, hole, stepImport
     }
 
     public init(from decoder: any Decoder) throws {
@@ -79,6 +81,14 @@ extension FeatureKind: Codable {
                     diameter: try scalar(.diameter),
                     depth: try container.decodeIfPresent(Scalar.self, forKey: .depth),
                     head: try container.decodeIfPresent(HoleHead.self, forKey: .head) ?? .plain))
+            return
+        case .stepImport:
+            self = .stepImport(
+                STEPImportFeature(
+                    fileName: try container.decode(String.self, forKey: .fileName),
+                    data: try container.decode(Data.self, forKey: .data),
+                    placement: try container.decodeIfPresent(Placement.self, forKey: .placement) ?? .identity,
+                    operation: try container.decodeIfPresent(SolidOperation.self, forKey: .operation) ?? .newBody))
             return
         case .mirror:
             self = .mirror(
@@ -177,6 +187,12 @@ extension FeatureKind: Codable {
             try container.encode(hole.diameter, forKey: .diameter)
             try container.encodeIfPresent(hole.depth, forKey: .depth)
             if hole.head != .plain { try container.encode(hole.head, forKey: .head) }
+        case .stepImport(let stepImport):
+            try container.encode(KindName.stepImport, forKey: .type)
+            try container.encode(stepImport.fileName, forKey: .fileName)
+            try container.encode(stepImport.data, forKey: .data)
+            try container.encode(stepImport.placement, forKey: .placement)
+            try container.encode(stepImport.operation, forKey: .operation)
         case .mirror(let mirror):
             try container.encode(KindName.mirror, forKey: .type)
             try container.encode(mirror.body, forKey: .body)
