@@ -79,10 +79,11 @@ public enum ViewRenderer {
         for body in bodies {
             let mesh = body.mesh
             let normals = triangleNormals(mesh)
+            let baseColours = triangleColours(mesh, bodyColour: body.colour)
             for (triangle, normal) in normals.enumerated() {
                 let corners = (0..<3).map { project(mesh.positions[Int(mesh.indices[triangle * 3 + $0])]) }
                 let shade = 0.35 + 0.65 * abs(simd_dot(normal, light))
-                let colour = simd_clamp(body.colour * shade, SIMD3(repeating: 0), SIMD3(repeating: 1)) * 255
+                let colour = simd_clamp(baseColours[triangle] * shade, SIMD3(repeating: 0), SIMD3(repeating: 1)) * 255
                 raster.fill(
                     corners[0], corners[1], corners[2],
                     SIMD4(SIMD3<UInt8>(colour.rounded(.toNearestOrAwayFromZero)), 255))
@@ -94,6 +95,19 @@ public enum ViewRenderer {
             raster.line(start, end, lineColour, depthBias: bias)
         }
         return (raster.image, 1 / scale)
+    }
+
+    /// The body's colour for every triangle, replaced by the run's colour where a stored face colour covers it.
+    private static func triangleColours(_ mesh: BodyMesh, bodyColour: SIMD3<Float>) -> [SIMD3<Float>] {
+        var colours = [SIMD3<Float>](repeating: bodyColour, count: mesh.triangleCount)
+        for run in mesh.colorRuns {
+            let first = max(0, run.firstTriangle)
+            let (sum, overflow) = run.firstTriangle.addingReportingOverflow(max(0, run.triangleCount))
+            let end = overflow ? colours.count : min(sum, colours.count)
+            guard first < end else { continue }
+            for triangle in first..<end { colours[triangle] = run.color }
+        }
+        return colours
     }
 
     private static func triangleNormals(_ mesh: BodyMesh) -> [SIMD3<Float>] {

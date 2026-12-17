@@ -28,12 +28,24 @@ struct ViewRendererTests {
         return BodyMesh(positions: positions, normals: [], indices: indices)
     }
 
+    static let red = SIMD3<Float>(0.9, 0.1, 0.1)
+
+    /// `boxMesh` with its top face (+Z) in `color`: those two triangles move behind the others and form one run.
+    static func boxMeshWithColouredTop(_ size: SIMD3<Float>, color: SIMD3<Float>) -> BodyMesh {
+        var mesh = boxMesh(size)
+        let top = Array(mesh.indices[30..<36])
+        mesh.indices = Array(mesh.indices[0..<30]) + top
+        mesh.colorRuns = [BodyMesh.ColorRun(color: color, firstTriangle: 10, triangleCount: 2)]
+        return mesh
+    }
+
     private func image(_ mesh: BodyMesh, _ view: ViewDirection) -> RGBAImage {
         ViewRenderer.image([RenderBody(mesh: mesh, colour: Self.blue)], view: view, size: 512).image
     }
 
     private func isBackground(_ pixel: SIMD4<UInt8>) -> Bool { pixel == ViewRenderer.background }
     private func isBody(_ pixel: SIMD4<UInt8>) -> Bool { Int(pixel.z) > Int(pixel.x) + 40 }
+    private func isRed(_ pixel: SIMD4<UInt8>) -> Bool { Int(pixel.x) > Int(pixel.z) + 40 }
 
     @Test("From the top a cube fills the middle of the image and leaves the corners empty")
     func cubeFromTop() {
@@ -74,6 +86,47 @@ struct ViewRendererTests {
         }
 
         #expect(shades.count == 3)
+    }
+
+    @Test("Triangles in a colour run are drawn in the run's colour, the rest in the body's colour")
+    func colourRuns() {
+        let mesh = Self.boxMeshWithColouredTop(SIMD3(10, 10, 10), color: Self.red)
+
+        let top = image(mesh, .top)
+        let front = image(mesh, .front)
+
+        #expect(isRed(top.pixel(256, 256)))
+        #expect(isBody(front.pixel(256, 256)))
+        #expect(!isRed(front.pixel(256, 256)))
+    }
+
+    @Test("The iso view shows the coloured face and the body-coloured faces side by side")
+    func colourRunsInIso() {
+        let image = image(Self.boxMeshWithColouredTop(SIMD3(10, 10, 10), color: Self.red), .iso)
+        var pixels = (red: 0, blue: 0)
+        for y in stride(from: 0, to: 512, by: 4) {
+            for x in stride(from: 0, to: 512, by: 4) {
+                if isRed(image.pixel(x, y)) { pixels.red += 1 }
+                if isBody(image.pixel(x, y)) { pixels.blue += 1 }
+            }
+        }
+
+        #expect(pixels.red > 500)
+        #expect(pixels.blue > 500)
+    }
+
+    @Test("A run beyond the last triangle is ignored instead of crashing")
+    func runPastTheEnd() {
+        var mesh = Self.boxMesh(SIMD3(10, 10, 10))
+        mesh.colorRuns = [
+            BodyMesh.ColorRun(color: Self.red, firstTriangle: 12, triangleCount: 5),
+            BodyMesh.ColorRun(color: Self.red, firstTriangle: Int.max, triangleCount: 1),
+            BodyMesh.ColorRun(color: Self.red, firstTriangle: Int.min, triangleCount: -1),
+        ]
+
+        let image = image(mesh, .top)
+
+        #expect(isBody(image.pixel(256, 256)))
     }
 
     @Test("Each view is encoded as a 512 × 512 PNG with its scale")
