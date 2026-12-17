@@ -24,7 +24,8 @@ struct ContentView: View {
     init(document: CADModelDocument) {
         self.document = document
         let session = CADSession.forApp(document: document.model)
-        session.exportDirectory = CADSession.assistantExportDirectory
+        session.exportDirectory = CADSession.assistantDirectory
+        session.importDirectory = CADSession.assistantDirectory
         _session = State(wrappedValue: session)
         _driver = State(wrappedValue: JointDriver { [session] document in try await session.preview(document) })
     }

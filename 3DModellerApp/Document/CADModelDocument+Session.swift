@@ -15,8 +15,9 @@ extension CADSession {
 }
 
 extension CADSession {
-    /// Where the assistant's export tool writes: a folder in Downloads, which the sandbox lets the app write to.
-    static var assistantExportDirectory: URL? {
+    /// Where the assistant's export tool writes and its import_step tool reads: a folder in Downloads, which the
+    /// sandbox lets the app read and write.
+    static var assistantDirectory: URL? {
         FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first?
             .appending(path: "3D Modeller Exports")
     }

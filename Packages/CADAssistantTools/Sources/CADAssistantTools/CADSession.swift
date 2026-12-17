@@ -23,6 +23,9 @@ public final class CADSession {
     /// The folder the `export` tool may write into; the tool refuses to export without one.
     @ObservationIgnored public var exportDirectory: URL?
 
+    /// The folder the `import_step` tool may read from; the tool refuses to import without one.
+    @ObservationIgnored public var importDirectory: URL?
+
     @ObservationIgnored private let build: @Sendable (CADDocument) async throws -> RebuiltModel
     @ObservationIgnored private let rebuildExecutor: (any TaskExecutor)?
     @ObservationIgnored private var builtDocument: CADDocument?
