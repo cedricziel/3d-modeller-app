@@ -58,3 +58,39 @@ extension RebuildResult {
         }
     }
 }
+
+/// What the status pill counts for the content the viewport shows: in the assembly the placed instances and the
+/// bodies and triangles they draw, in the parts view the parts' own bodies.
+struct ViewportStatistics: Equatable {
+    /// Placed instances that draw something; nil in the parts view.
+    var instances: Int?
+    var bodies: Int
+    var triangles: Int
+
+    init(instances: Int?, bodies: Int, triangles: Int) {
+        self.instances = instances
+        self.bodies = bodies
+        self.triangles = triangles
+    }
+
+    init(_ result: RebuildResult, content: ViewportContent) {
+        switch content {
+        case .parts:
+            self.init(instances: nil, bodies: result.bodies.count, triangles: result.triangleCount)
+        case .assembly:
+            let drawing = (result.assembly?.instances ?? []).filter { !$0.bodies.isEmpty }
+            let drawn = result.displayBodies(.assembly)
+            self.init(
+                instances: drawing.count, bodies: drawn.count,
+                triangles: drawn.reduce(0) { $0 + $1.mesh.triangleCount })
+        }
+    }
+
+    var instanceLabel: String? { instances.map { Self.count($0, "instance", "instances") } }
+    var bodyLabel: String { Self.count(bodies, "body", "bodies") }
+    var triangleLabel: String { Self.count(triangles, "triangle", "triangles") }
+
+    private static func count(_ n: Int, _ one: String, _ many: String) -> String {
+        "\(n) \(n == 1 ? one : many)"
+    }
+}

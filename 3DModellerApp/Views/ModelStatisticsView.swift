@@ -3,12 +3,17 @@ import SwiftUI
 
 struct ModelStatisticsView: View {
     let result: RebuildResult?
+    var content: ViewportContent = .parts
 
     var body: some View {
         HStack(spacing: 16) {
             if let result {
-                Label("\(result.bodies.count) bodies", systemImage: "cube")
-                Label("\(result.triangleCount) triangles", systemImage: "triangle")
+                let statistics = ViewportStatistics(result, content: content)
+                if let instances = statistics.instanceLabel {
+                    Label(instances, systemImage: "square.on.square")
+                }
+                Label(statistics.bodyLabel, systemImage: "cube")
+                Label(statistics.triangleLabel, systemImage: "triangle")
                 if result.failedFeatureCount > 0 {
                     Label("\(result.failedFeatureCount) failed", systemImage: "xmark.octagon").foregroundStyle(.red)
                 }

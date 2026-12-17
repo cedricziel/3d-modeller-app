@@ -45,6 +45,7 @@
 		DE18A31C4839F5A95A3A6ADC /* SketchDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC2406D364440B7BDC0892D /* SketchDisplay.swift */; };
 		DE2B6CC5F51DFFE3ED839474 /* JointDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8383A2693DB64751C29EC97F /* JointDriver.swift */; };
 		E2940B9D320D4E67B0D61ADA /* STEPImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49EBAC51D981BEFC7F7E316C /* STEPImportTests.swift */; };
+		E74443354CAA8F7DF6F02829 /* ViewportStatisticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6954CE0506B52606CCF8A08 /* ViewportStatisticsTests.swift */; };
 		E7A65BCB7D99D36D826A1140 /* AssemblyDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5378FF521C0686F41B87CF7A /* AssemblyDisplayTests.swift */; };
 		E8F767102737A727BC5C885E /* InspectorStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4811795C08914EBE88C36C /* InspectorStateTests.swift */; };
 		EA371F2D8FD108B39C20FADC /* ViewportFrameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C3F2E04AA00D8C342CEE1CF /* ViewportFrameTests.swift */; };
@@ -96,6 +97,7 @@
 		9999FB5840E8BD6958F13B0C /* CADModelDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CADModelDocument.swift; sourceTree = "<group>"; };
 		A22BBC70F86C8A8821D8F016 /* CADModelDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CADModelDocumentTests.swift; sourceTree = "<group>"; };
 		A68C9B44C5C463ECF2E37B02 /* CADAssistantTools */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CADAssistantTools; path = Packages/CADAssistantTools; sourceTree = SOURCE_ROOT; };
+		A6954CE0506B52606CCF8A08 /* ViewportStatisticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportStatisticsTests.swift; sourceTree = "<group>"; };
 		AA075440578BA6785256D06A /* Viewport3DView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport3DView.swift; sourceTree = "<group>"; };
 		C3472816753BD59DD3D099D2 /* ViewportContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportContent.swift; sourceTree = "<group>"; };
 		C348D3B3408BC57F176142F2 /* 3DModellerApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 3DModellerApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -167,6 +169,7 @@
 				1CF902A5D2F3F4EC0160C8C4 /* SketchDisplayTests.swift */,
 				49EBAC51D981BEFC7F7E316C /* STEPImportTests.swift */,
 				4C3F2E04AA00D8C342CEE1CF /* ViewportFrameTests.swift */,
+				A6954CE0506B52606CCF8A08 /* ViewportStatisticsTests.swift */,
 			);
 			path = 3DModellerAppTests;
 			sourceTree = "<group>";
@@ -394,6 +397,7 @@
 				E2940B9D320D4E67B0D61ADA /* STEPImportTests.swift in Sources */,
 				B7BADF3D799E3131DEB3334E /* SketchDisplayTests.swift in Sources */,
 				EA371F2D8FD108B39C20FADC /* ViewportFrameTests.swift in Sources */,
+				E74443354CAA8F7DF6F02829 /* ViewportStatisticsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
