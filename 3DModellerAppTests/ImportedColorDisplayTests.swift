@@ -83,6 +83,8 @@ struct ImportedColorDisplayTests {
         #expect(materials.count == 3)
         #expect(stored.count == 2)
         #expect(Set(materials.dropFirst().compactMap(tint)).count == 2)
+        let parts = try #require(scene.bodyEntities.first?.model?.mesh.contents.models.first?.parts)
+        #expect(parts.map(\.materialIndex).sorted() == [1, 2])
     }
 
     @Test("A body without stored colours keeps its single material")
