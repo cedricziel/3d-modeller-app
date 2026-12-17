@@ -81,15 +81,24 @@ public struct JointDrive: Sendable, Equatable {
             return simd_dot(b.translation - a.translation, a.rotation.columns.2)
         case .angle:
             let x = b.rotation.columns.0
-            var degrees = atan2(simd_dot(x, a.rotation.columns.1), simd_dot(x, a.rotation.columns.0)) * 180 / .pi
-            // Solver noise can leave a joint resting at a limit a hair outside it; that must not read as a full turn.
-            let slack = 1e-6
-            if let minimum {
-                degrees -= ((degrees - minimum + slack) / 360).rounded(.down) * 360
-            } else if degrees <= -180 + slack {
-                degrees += 360
-            }
-            return degrees
+            let degrees = atan2(simd_dot(x, a.rotation.columns.1), simd_dot(x, a.rotation.columns.0)) * 180 / .pi
+            return Self.turn(degrees, minimum: minimum, maximum: maximum)
         }
+    }
+
+    /// `degrees` moved by whole turns into one turn that suits the limits: centred on the middle of both, up from a
+    /// lone minimum, down to a lone maximum, or (−180, 180] without limits. A hinge a little past one of two limits
+    /// so reads just past it rather than a turn away.
+    static func turn(_ degrees: Double, minimum: Double?, maximum: Double?) -> Double {
+        // Solver noise can leave a joint resting at a limit a hair outside it; that must not read as a full turn.
+        let slack = 1e-6
+        let start =
+            switch (minimum, maximum) {
+            case let (minimum?, maximum?): (minimum + maximum) / 2 - 180
+            case let (minimum?, nil): minimum - slack
+            case let (nil, maximum?): maximum + slack - 360
+            case (nil, nil): -180 + slack
+            }
+        return degrees - ((degrees - start) / 360).rounded(.down) * 360
     }
 }

@@ -79,7 +79,7 @@ struct MotionIntegrationTests {
 
         #expect(hinge.status == .ok)
         let value = try #require(hinge.value)
-        #expect((0..<360).contains(value), "\(value)")
+        #expect((-125...235).contains(value), "within half a turn of the middle of its limits 0…110: \(value)")
         #expect(hinge.isOutsideLimits == !(0...110).contains(value), "\(value)")
         #expect(!hinge.driven)
         #expect(hinge.freedoms == 1)
