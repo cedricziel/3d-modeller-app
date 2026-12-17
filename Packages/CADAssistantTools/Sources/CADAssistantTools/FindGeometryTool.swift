@@ -25,7 +25,7 @@ public struct FindGeometryTool: AssistantTool {
             .optionalString(
                 "instance", description: "An assembly instance instead of a part; positions are where it is placed."),
             .optionalString(
-                "body", description: "The body, such as Body1. Optional for an instance whose part has one body."),
+                "body", description: "The body, such as Body1. Optional when the part has one body."),
             .enumParameter("kind", description: "faces or edges.", values: GeometryKind.allCases.map(\.rawValue)),
             .optionalString(
                 "filter",
@@ -71,9 +71,13 @@ extension CADSession {
                     parameters: result.parameters, names: instance.names(of: body.name))
             }
             let partID = document.parts[try document.partIndex(named: try arguments.string("part"))].id
-            let bodyName = try arguments.requiredString("body")
             guard let result = await currentResult(), let part = result.parts.first(where: { $0.id == partID }) else {
                 throw ToolError("The model could not be rebuilt; call get_listing to see the statuses.")
+            }
+            let onlyBody = part.bodies.count == 1 ? part.bodies.first?.name : nil
+            guard let bodyName = try arguments.string("body") ?? onlyBody else {
+                let bodies = part.bodies.map(\.name).joined(separator: ", ")
+                throw ToolError("Part \(part.name) has bodies \(bodies.isEmpty ? "none" : bodies); add 'body'.")
             }
             guard let body = part.bodies.first(where: { $0.name == bodyName }) else {
                 let bodies = part.bodies.map(\.name).joined(separator: ", ")

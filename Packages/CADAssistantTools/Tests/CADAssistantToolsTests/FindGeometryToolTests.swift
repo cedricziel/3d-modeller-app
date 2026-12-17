@@ -39,6 +39,25 @@ struct FindGeometryToolTests {
         #expect(lines.contains("  edge(Base.front, Base.top)  line  from (0, 0, 10) to (60, 0, 10)  length 60"))
     }
 
+    @Test("A part with one body needs no 'body'; with several it names them")
+    func onlyBody() async throws {
+        let harness = try await harness()
+        let result = try await harness.call("find_geometry", ["kind": "faces", "filter": "normal +Z"])
+        #expect(result.success)
+        #expect(result.message.hasPrefix("Body1 (Plate): 1 of 6 faces"))
+
+        let added = try await harness.call(
+            "add_feature",
+            [
+                "name": "Second", "type": "box", "width": 5, "depth": 5, "height": 5,
+                "placement": ["translation": ["x": 100]],
+            ])
+        #expect(added.success)
+        #expect(
+            try await harness.refused("find_geometry", ["kind": "faces"])
+                == "Part Plate has bodies Body1, Body2; add 'body'.")
+    }
+
     @Test("Unknown bodies, kinds and bad filters are refused with the choices")
     func findGeometryRefusals() async throws {
         let harness = try await harness()
