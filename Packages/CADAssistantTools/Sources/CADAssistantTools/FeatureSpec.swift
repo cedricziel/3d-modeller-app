@@ -18,15 +18,15 @@ struct FeatureSpec: Equatable {
     ]
     static let types = [
         "box", "cylinder", "sphere", "cone", "torus", "boolean", "transform", "fillet", "chamfer", "shell", "extrude",
-        "revolve", "pattern", "mirror",
+        "revolve", "pattern", "mirror", "hole",
     ]
     static let dimensionKeys = [
         "width", "depth", "height", "radius", "bottomRadius", "topRadius", "majorRadius", "minorRadius", "distance",
-        "thickness", "angle", "count", "spacing", "offset",
+        "thickness", "angle", "count", "spacing", "offset", "diameter",
     ]
     static let keys =
         ["type"] + dimensionKeys + ["placement", "operation", "body", "tools", "edges", "faces"] + sketchKeys
-        + patternKeys
+        + patternKeys + holeKeys
     static let solidOperations = ["newBody", "join", "cut", "intersect"]
     static let booleanOperations = ["union", "subtract", "intersect"]
 
@@ -51,6 +51,8 @@ struct FeatureSpec: Equatable {
     var direction: [String: Scalar] = [:]
     var origin: [String: Scalar] = [:]
     var plane: String?
+    var positions: [HolePosition]?
+    var head: HoleHead?
 
     init() {}
 
@@ -91,7 +93,7 @@ struct FeatureSpec: Equatable {
         case .revolve(let revolve): setRevolve(revolve)
         case .pattern(let pattern): setPattern(pattern)
         case .mirror(let mirror): setMirror(mirror)
-        case .hole: type = "hole"
+        case .hole(let hole): setHole(hole)
         }
     }
 
@@ -120,6 +122,7 @@ struct FeatureSpec: Equatable {
         faces = try arguments.strings("faces", "face names or filters")?.map(GeometryReference.init(parsing:))
         try readSketchFields(arguments)
         try readPatternFields(arguments)
+        try readHoleFields(arguments)
     }
 
     /// A direction is given whole: components left out are 0, so an edit replaces the old axis.
@@ -187,6 +190,8 @@ struct FeatureSpec: Equatable {
         merged.origin.merge(origin) { $1 }
         if let plane { (merged.plane, merged.face, merged.referenceBody) = (plane, nil, nil) }
         if face != nil { merged.plane = nil }
+        if let positions { merged.positions = positions }
+        if let head { merged.head = head }
         return merged
     }
 
@@ -199,12 +204,16 @@ struct FeatureSpec: Equatable {
             switch type {
             case "extrude", "revolve": Set(Self.sketchKeys)
             case "mirror": ["face", "referenceBody"]
+            case "hole": ["face", "extent"]
             default: []
             }
         if let key = given.sketchKeysGiven.first(where: { !sketchKeysAllowed.contains($0) }) {
             throw ToolError("A \(type) does not take '\(key)'.")
         }
         if type != "pattern" && type != "mirror", let key = given.patternKeysGiven.first {
+            throw ToolError("A \(type) does not take '\(key)'.")
+        }
+        if type != "hole", let key = given.holeKeysGiven.first {
             throw ToolError("A \(type) does not take '\(key)'.")
         }
         let placement = Placement(
@@ -236,6 +245,8 @@ struct FeatureSpec: Equatable {
             return try patternKind(given: given)
         case "mirror":
             return try mirrorKind(given: given)
+        case "hole":
+            return try holeKind(given: given)
         default:
             try given.reject(tools: true, references: true, type: type)
             let names = Self.shapeDimensions[type] ?? []
@@ -336,11 +347,33 @@ extension ToolSchemas {
                     thick inside it, open at 'faces'. extrude: sweep closed regions of 'sketch' along its plane's \
                     normal. revolve: turn closed regions of 'sketch' about 'axis'. pattern: join 'count' copies of \
                     'body' in a row or around an axis. mirror: join the mirror image of 'body' across a plane. \
+                    hole: drill 'body' at 'positions' on a planar 'face', with an optional counterbore or countersink. \
                     Sketches themselves are added with add_sketch.
                     """,
                 values: FeatureSpec.types, required: typeRequired),
             scalar("width", "Box size along X in mm."),
-            scalar("depth", "Box size along Y in mm."),
+            scalar("depth", "Box size along Y in mm; hole: how deep below the face, left out for a through hole."),
+            scalar("diameter", "hole: the hole's diameter in mm."),
+            .custom(
+                "positions",
+                description: """
+                    hole: where to drill, each {"x": …, "y": …} or [x, y] in the face's plane, in the coordinates a \
+                    sketch on that face uses (on a top face, x and y are X and Y).
+                    """,
+                schema: ["type": "array", "items": ["anyOf": [vector, ["type": "array", "items": .object(scalar)]]]]),
+            .custom(
+                "head",
+                description: """
+                    hole: {"kind": "counterbore", "diameter", "depth"}, {"kind": "countersink", "diameter", \
+                    "angle" (degrees, default 90)} or {"kind": "plain"} to remove one.
+                    """,
+                schema: [
+                    "type": "object",
+                    "properties": [
+                        "kind": ["type": "string", "enum": ["plain", "counterbore", "countersink"]],
+                        "diameter": .object(scalar), "depth": .object(scalar), "angle": .object(scalar),
+                    ],
+                ]),
             scalar("height", "Box, cylinder or cone height along Z in mm."),
             scalar("radius", "Cylinder or sphere radius, or fillet radius, in mm."),
             scalar("bottomRadius", "Cone radius at its base in mm."),
@@ -397,7 +430,7 @@ extension ToolSchemas {
                 "body",
                 description: """
                     A body name such as Body1. Solids: the body to join, cut or intersect. boolean: the target body. \
-                    transform: the body to move. fillet, chamfer, shell, pattern, mirror: the body to change.
+                    transform: the body to move. fillet, chamfer, shell, pattern, mirror, hole: the body to change.
                     """),
             .custom(
                 "tools", description: "boolean only: the bodies combined into 'body'. They are used up.",
@@ -429,7 +462,8 @@ extension ToolSchemas {
                 description: """
                     extrude: distance (default; 'distance' along the normal), symmetric ('distance' split to both \
                     sides), throughAll (through the whole target 'body', both sides; needs cut, join or intersect) or \
-                    upToFace (to the planar 'face', parallel to the sketch).
+                    upToFace (to the planar 'face', parallel to the sketch). hole: throughAll turns a blind hole \
+                    into a through hole.
                     """,
                 values: FeatureSpec.extents, required: false),
             ToolParameter(
@@ -439,7 +473,7 @@ extension ToolSchemas {
                 required: false),
             .optionalString(
                 "face",
-                description: "extrude upToFace, mirror: a face name or filter matching one planar face."),
+                description: "extrude upToFace, mirror, hole: a face name or filter matching one planar face."),
             .optionalString(
                 "axis",
                 description: """
