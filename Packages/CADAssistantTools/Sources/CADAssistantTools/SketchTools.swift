@@ -137,8 +137,9 @@ enum SketchSchemas {
         Each {type, name?, entities?, points?, value?, at?}. coincident, tangentAt: 2 points. horizontal, vertical: \
         1 line. parallel, perpendicular: 2 lines. tangent: 2 curves (line and arc/circle, or two arcs/circles). \
         equal: 2 lines or 2 arcs/circles. distance: 2 points, value. pointLineDistance: 1 point, 1 line, value. \
-        angle: 2 lines, value in degrees. radius, diameter: 1 arc/circle, value. fixed: 1 point, optional at: \
-        [x, y]. pointOnLine: 1 point, 1 line. pointOnCircle: 1 point, 1 arc/circle. Values may be expressions.
+        angle: 2 lines, value in degrees counter-clockwise from the first line's direction (start to end) to the \
+        second's. radius, diameter: 1 arc/circle, value. fixed: 1 point, optional at: [x, y]. pointOnLine: 1 \
+        point, 1 line. pointOnCircle: 1 point, 1 arc/circle. Values may be expressions.
         """
 
     static let entityArray: [String: JSONValue] = ["type": "array", "items": ["type": "object"]]
