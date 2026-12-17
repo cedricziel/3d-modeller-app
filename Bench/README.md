@@ -37,6 +37,11 @@ Options for `run`:
 | `--tasks-dir DIR`   | `Bench/tasks`     | Where the tasks are. `list` and `grade` take it too.                   |
 | `--app-key`         | off               | If `ANTHROPIC_API_KEY` is not set, uses the key saved in the app.      |
 
+`--app-key` reads the app's keychain item (service `com.example.3dmodeller`, account `anthropic`). The app created
+the item, so macOS asks whether `cadbench` may use it. Choose **Allow** to allow it once. **Always Allow** lasts only
+until `cadbench` is rebuilt, because the keychain trusts the exact binary. If the app has not been opened since it
+started storing the key in the keychain, `--app-key` reads the key from the app's preferences instead.
+
 `cadbench` never prints the key or writes it to a file. It replaces any occurrence of the key in the results with
 `[redacted]`.
 
