@@ -98,6 +98,40 @@ struct SketchIntegrationTests {
         #expect(faceNames(part).isSuperset(of: ["Extrude1.side[Sketch1.circle1]", "Extrude1.start", "Extrude1.end"]))
     }
 
+    /// A right triangle with its 30° corner at (10, 0), drawn as lines running round it: line1 east, line2 back
+    /// up-left to the y axis, line3 down to the start.
+    static func wedge(angle: Scalar) -> SketchBuilder {
+        var sketch = SketchBuilder()
+        let corners: [(Double, Double)] = [(0, 0), (10, 0), (0, 6)]
+        for index in corners.indices {
+            let (a, b) = (corners[index], corners[(index + 1) % 3])
+            sketch.add(
+                SketchEntity(
+                    name: "line\(index + 1)", .line(start: SketchPoint2(a.0, a.1), end: SketchPoint2(b.0, b.1))))
+            sketch.constrain(.coincident, points: ["line\(index + 1).end", "line\((index + 1) % 3 + 1).start"])
+        }
+        sketch.constrain(.fixed, points: ["line1.start"], at: [0, 0])
+        sketch.constrain(.horizontal, entities: ["line1"])
+        sketch.constrain(.vertical, entities: ["line3"])
+        sketch.constrain(.distance, points: ["line1.start", "line1.end"], value: 10)
+        sketch.constrain(.angle, entities: ["line1", "line2"], value: angle)
+        return sketch
+    }
+
+    @Test("An angle runs counter-clockwise from the first line's direction to the second's, not between the sides")
+    func angleIsDirected() async throws {
+        let directed = try await rebuild([
+            ("Sketch1", Self.wedge(angle: 150).feature()),
+            ("Extrude1", .extrude(ExtrudeFeature(sketch: "Sketch1", extent: .distance(1)))),
+        ])
+        #expect(directed.features.map(\.status) == [.ok, .ok])
+        #expect(directed.sketches.first?.state == .fullyConstrained)
+        #expect(abs(try volume(directed) - 10 * 10 * tan(Double.pi / 6) / 2) < 1e-6)
+
+        let inside = try await rebuild([("Sketch1", Self.wedge(angle: 30).feature())])
+        #expect(inside.sketches.first?.state == .failed)
+    }
+
     @Test("Changing a parameter a sketch dimension uses changes the solid")
     func parameterChangeResolves() async throws {
         var parameters = Self.parameters

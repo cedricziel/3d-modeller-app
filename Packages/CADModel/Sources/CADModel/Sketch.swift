@@ -67,7 +67,8 @@ public enum SketchConstraintKind: String, Sendable, Hashable, Codable, CaseItera
 }
 
 /// A named constraint. `entities` name lines, circles or arcs; `points` name points such as `line1.end`,
-/// `arc1.center` or `point1`. `value` is a length in mm or, for `angle`, degrees. `at` places a `fixed` point.
+/// `arc1.center` or `point1`. `value` is a length in mm or, for `angle`, degrees counter-clockwise from the first
+/// line's direction (start to end) to the second's. `at` places a `fixed` point.
 public struct SketchConstraint: Sendable, Hashable {
     public var name: String
     public var kind: SketchConstraintKind
