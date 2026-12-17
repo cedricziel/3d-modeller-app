@@ -10,6 +10,17 @@ extension Part {
         return bodies
     }
 
+    /// Bodies an unsuppressed STEP import creates or joins into. They may hold several solids, one per solid of the
+    /// file.
+    public func importedBodies() -> Set<String> {
+        let affected = affectedBodies()
+        return Set(
+            features.compactMap { feature in
+                guard case .stepImport = feature.kind, !feature.suppressed else { return nil }
+                return affected[feature.id]
+            })
+    }
+
     /// The body each feature creates or changes, by feature id.
     public func affectedBodies() -> [UUID: String] {
         var bodies: [UUID: String] = [:]
