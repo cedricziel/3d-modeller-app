@@ -35,15 +35,23 @@ final class ViewportScene {
         bodies.children.removeAll()
         for (index, body) in (result?.displayBodies(content) ?? []).enumerated() {
             guard let resource = try? MeshResource.generate(from: [body.mesh.meshDescriptor]) else { continue }
-            var material = SimpleMaterial(
-                color: body.appearance.map { NSColor($0.color) } ?? Self.palette[index % Self.palette.count],
-                roughness: .float(Float(body.appearance?.roughness ?? 0.6)), isMetallic: false)
-            material.metallic = .float(Float(body.appearance?.metallic ?? 0))
-            let entity = ModelEntity(mesh: resource, materials: [material])
+            let bodyColor = body.appearance.map { NSColor($0.color) } ?? Self.palette[index % Self.palette.count]
+            let runColors = body.mesh.colorRuns.map {
+                NSColor(srgbRed: CGFloat($0.color.x), green: CGFloat($0.color.y), blue: CGFloat($0.color.z), alpha: 1)
+            }
+            let materials = ([bodyColor] + runColors).map { Self.material($0, body.appearance) }
+            let entity = ModelEntity(mesh: resource, materials: materials)
             entity.name = body.name
             bodies.addChild(entity)
         }
         showSketches(content == .parts ? result : nil)
+    }
+
+    private static func material(_ color: NSColor, _ appearance: Appearance?) -> SimpleMaterial {
+        var material = SimpleMaterial(
+            color: color, roughness: .float(Float(appearance?.roughness ?? 0.6)), isMetallic: false)
+        material.metallic = .float(Float(appearance?.metallic ?? 0))
+        return material
     }
 
     private func showSketches(_ result: RebuildResult?) {
