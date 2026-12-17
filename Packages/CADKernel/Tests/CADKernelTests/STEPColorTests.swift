@@ -123,6 +123,26 @@ struct STEPColorTests {
         #expect(redFaces.count == 5)
     }
 
+    @Test("A colour on the product's compound reaches its solids that have none of their own")
+    func compoundColour() throws {
+        let first = try Kernel.box(width: 10, depth: 10, height: 10)
+        let second = try Kernel.box(
+            width: 10, depth: 10, height: 10, placement: Placement(translation: SIMD3(20, 0, 0)))
+        let compound = try #require(Shape.compound([first.shape, second.shape]))
+        let document = try #require(Document.create())
+        let label = document.addShape(compound, makeAssembly: false)
+        document.node(at: label)?.setColor(OCCTSwift.Color(red: red.x, green: red.y, blue: red.z))
+        let data = try withTemporaryFile("compound.step") { url in
+            try Exporter.writeSTEPAssembly(document, to: url)
+            return try Data(contentsOf: url)
+        }
+
+        let solid = try Kernel.importSTEP(data, feature: "Import1")
+
+        #expect(solid.faceColors.count == 12)
+        #expect(solid.faceColors.allSatisfy { isColour($0, red) })
+    }
+
     @Test("An occurrence's own colour wins over its product's")
     func occurrenceOverridesProduct() throws {
         let box = try Kernel.box(width: 10, depth: 10, height: 10)
