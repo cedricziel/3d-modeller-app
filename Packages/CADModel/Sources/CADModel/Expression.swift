@@ -1,3 +1,5 @@
+import Foundation
+
 public enum ExpressionError: Error, Sendable, Hashable, CustomStringConvertible {
     case syntax(String)
     case unknownName(String)
@@ -28,6 +30,7 @@ indirect enum Expression: Sendable, Equatable {
     case name(String)
     case negate(Expression)
     case binary(Character, Expression, Expression)
+    case call(ExpressionFunction, [Expression])
 
     static func parse(_ text: String) throws(ExpressionError) -> Expression {
         var parser = ExpressionParser(tokens: try ExpressionToken.tokenize(text))
@@ -54,6 +57,10 @@ indirect enum Expression: Sendable, Equatable {
                 guard right != 0 else { throw .divisionByZero }
                 value = left / right
             }
+        case .call(let function, let arguments):
+            var values: [Double] = []
+            for argument in arguments { values.append(try argument.evaluate(lookup)) }
+            value = function.apply(values)
         }
         guard value.isFinite else { throw .notFinite }
         return value
@@ -86,7 +93,7 @@ enum ExpressionToken: Equatable, CustomStringConvertible {
             let character = characters[index]
             if character.isWhitespace {
                 index += 1
-            } else if "+-*/()".contains(character) {
+            } else if "+-*/(),".contains(character) {
                 tokens.append(.symbol(character))
                 index += 1
             } else if character.isDigit || character == "." {
@@ -170,13 +177,73 @@ struct ExpressionParser {
         case .number(let value):
             return .number(value)
         case .name(let name):
-            return .name(name)
+            if take("(") != nil { return try parseCall(name) }
+            return name == "pi" ? .number(.pi) : .name(name)
         case .symbol("("):
             let inner = try parseSum()
             guard take(")") != nil else { throw .syntax("missing ')'") }
             return inner
         case .symbol(let symbol):
             throw .syntax("unexpected '\(symbol)'")
+        }
+    }
+
+    private mutating func parseCall(_ name: String) throws(ExpressionError) -> Expression {
+        guard let function = ExpressionFunction(rawValue: name) else {
+            let known = ExpressionFunction.allCases.map(\.rawValue).joined(separator: ", ")
+            throw .syntax("unknown function '\(name)'; the functions are \(known)")
+        }
+        var arguments: [Expression] = []
+        if take(")") == nil {
+            repeat { arguments.append(try parseSum()) } while take(",") != nil
+            guard take(")") != nil else { throw .syntax("missing ')' after the arguments of \(name)") }
+        }
+        guard function.arity.contains(arguments.count) else {
+            throw .syntax("\(name) takes \(function.arityDescription), not \(arguments.count)")
+        }
+        return .call(function, arguments)
+    }
+}
+
+/// The functions an expression can call; angles are degrees, as everywhere in a document
+enum ExpressionFunction: String, CaseIterable, Sendable {
+    case sin, cos, tan, asin, acos, atan, atan2, sqrt, abs, min, max, round, floor, ceil, pow
+
+    var arity: ClosedRange<Int> {
+        switch self {
+        case .atan2, .pow: 2...2
+        case .min, .max: 2...Int.max
+        default: 1...1
+        }
+    }
+
+    var arityDescription: String {
+        switch self {
+        case .atan2, .pow: "2 arguments"
+        case .min, .max: "2 or more arguments"
+        default: "1 argument"
+        }
+    }
+
+    func apply(_ values: [Double]) -> Double {
+        let degrees = 180 / Double.pi
+        let x = values[0]
+        switch self {
+        case .sin: return Foundation.sin(x / degrees)
+        case .cos: return Foundation.cos(x / degrees)
+        case .tan: return Foundation.tan(x / degrees)
+        case .asin: return Foundation.asin(x) * degrees
+        case .acos: return Foundation.acos(x) * degrees
+        case .atan: return Foundation.atan(x) * degrees
+        case .atan2: return Foundation.atan2(x, values[1]) * degrees
+        case .sqrt: return x.squareRoot()
+        case .abs: return Swift.abs(x)
+        case .min: return values.min()!
+        case .max: return values.max()!
+        case .round: return x.rounded()
+        case .floor: return x.rounded(.down)
+        case .ceil: return x.rounded(.up)
+        case .pow: return Foundation.pow(x, values[1])
         }
     }
 }

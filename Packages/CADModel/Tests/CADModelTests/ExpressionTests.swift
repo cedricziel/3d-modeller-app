@@ -20,6 +20,40 @@ struct ExpressionTests {
         #expect(try eval(text) == expected)
     }
 
+    @Test(
+        "Functions take degrees and evaluate",
+        arguments: [
+            ("cos(60)", 0.5), ("sin(30) * 4", 2), ("tan(45)", 1), ("sqrt(16) + 1", 5), ("abs(-3)", 3),
+            ("min(4, 2, 8)", 2), ("max(4, 2 * 5)", 10), ("round(2.5)", 3), ("floor(2.7)", 2), ("ceil(2.1)", 3),
+            ("pow(2, 10)", 1024), ("asin(0.5)", 30), ("acos(0.5)", 60), ("atan(1)", 45), ("atan2(1, -1)", 135),
+            ("2 * pi", 2 * Double.pi), ("cos(-(10 + 50))", 0.5),
+        ])
+    func functions(text: String, expected: Double) throws {
+        #expect(abs(try eval(text) - expected) < 1e-12)
+    }
+
+    @Test("Functions take parameters as arguments")
+    func functionOfNames() throws {
+        #expect(abs(try eval("(r - step) * cos(a)", ["r": 45, "step": 5, "a": 60]) - 20) < 1e-12)
+    }
+
+    @Test(
+        "Unknown functions and wrong argument counts are syntax errors",
+        arguments: ["foo(1)", "cos()", "cos(1, 2)", "min(1)", "pow(2)", "cos(1", "cos 1", "min(1,)", "1, 2"])
+    func badCalls(text: String) {
+        #expect {
+            try eval(text)
+        } throws: { error in
+            if case .syntax = error as? ExpressionError { return true }
+            return false
+        }
+    }
+
+    @Test("A function outside its domain is not finite", arguments: ["sqrt(-1)", "acos(2)"])
+    func outOfDomain(text: String) {
+        #expect(throws: ExpressionError.notFinite) { try eval(text) }
+    }
+
     @Test("Names are looked up")
     func names() throws {
         #expect(try eval("width/2 + t_1", ["width": 60, "t_1": 3]) == 33)
