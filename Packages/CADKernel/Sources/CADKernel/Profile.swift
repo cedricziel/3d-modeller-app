@@ -21,6 +21,13 @@ public struct ProfilePlane: Sendable, Hashable {
     }
 }
 
+/// A curve of a sweep path, in space.
+public enum PathCurve: Sendable, Hashable {
+    case line(SIMD3<Double>, SIMD3<Double>)
+    case arc(start: SIMD3<Double>, mid: SIMD3<Double>, end: SIMD3<Double>)
+    case circle(center: SIMD3<Double>, normal: SIMD3<Double>, radius: Double)
+}
+
 public enum ProfileGeometry: Sendable, Hashable {
     case line(SIMD2<Double>, SIMD2<Double>)
     /// Runs from `start` through `mid` to `end`, clockwise or counter-clockwise.
