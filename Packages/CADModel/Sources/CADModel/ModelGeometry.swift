@@ -151,6 +151,9 @@ private struct NoKernel: GeometryKernel {
         _ profile: SketchProfile, axisOrigin: SIMD3<Double>, axisDirection: SIMD3<Double>, angleDegrees: Double,
         feature: String
     ) throws -> Never { throw unavailable }
+    func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> Never {
+        throw unavailable
+    }
     func topology(of body: Never) throws -> BodyTopology {}
     func metrics(of body: Never) throws -> BodyMetrics {}
     func mesh(of body: Never) throws -> BodyMesh {}

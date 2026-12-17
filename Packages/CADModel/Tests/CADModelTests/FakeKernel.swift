@@ -235,6 +235,16 @@ final class FakeKernel: GeometryKernel {
             }, edges: [])
     }
 
+    /// Reads data of the form `volume <n>`; anything else is not STEP.
+    func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> FakeBody {
+        record("import \(data.count) bytes \(Self.text(placement)) as \(feature)")
+        let text = String(decoding: data, as: UTF8.self)
+        guard text.hasPrefix("volume "), let volume = Double(text.dropFirst(7)) else {
+            throw FakeKernelError(description: "not STEP data")
+        }
+        return FakeBody(volume: volume)
+    }
+
     func topology(of body: FakeBody) throws -> BodyTopology {
         body.topology
     }

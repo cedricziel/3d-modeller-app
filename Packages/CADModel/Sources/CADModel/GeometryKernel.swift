@@ -33,6 +33,9 @@ public protocol GeometryKernel: Sendable {
         _ profile: SketchProfile, axisOrigin: SIMD3<Double>, axisDirection: SIMD3<Double>, angleDegrees: Double,
         feature: String
     ) throws -> Body
+    /// Every solid in STEP data, in millimetres, as one placed body; faces are named `<feature>.face[<n>]` in file
+    /// order.
+    func importSTEP(_ data: Data, placement: ResolvedPlacement, feature: String) throws -> Body
     func topology(of body: Body) throws -> BodyTopology
     func metrics(of body: Body) throws -> BodyMetrics
     func mesh(of body: Body) throws -> BodyMesh

@@ -35,6 +35,7 @@ public enum FeatureKind: Sendable, Hashable {
     case pattern(PatternFeature)
     case mirror(MirrorFeature)
     case hole(HoleFeature)
+    case stepImport(STEPImportFeature)
 }
 
 public struct PrimitiveFeature: Sendable, Hashable {
@@ -76,6 +77,25 @@ public struct TransformFeature: Sendable, Hashable {
     public init(body: String, placement: Placement) {
         self.body = body
         self.placement = placement
+    }
+}
+
+/// The solids of a STEP file, kept in the document so it rebuilds without the file.
+public struct STEPImportFeature: Sendable, Hashable {
+    /// The name of the file the data came from.
+    public var fileName: String
+    /// The file's bytes.
+    public var data: Data
+    public var placement: Placement
+    public var operation: SolidOperation
+
+    public init(
+        fileName: String, data: Data, placement: Placement = .identity, operation: SolidOperation = .newBody
+    ) {
+        self.fileName = fileName
+        self.data = data
+        self.placement = placement
+        self.operation = operation
     }
 }
 
@@ -222,12 +242,13 @@ public enum SolidOperation: Sendable, Hashable {
 extension FeatureKind {
     var createsNewBody: Bool { solidOperation == .newBody }
 
-    /// How a solid-making feature (primitive, extrude, revolve) combines with the bodies before it.
+    /// How a solid-making feature (primitive, extrude, revolve, import) combines with the bodies before it.
     public var solidOperation: SolidOperation? {
         switch self {
         case .primitive(let primitive): primitive.operation
         case .extrude(let extrude): extrude.operation
         case .revolve(let revolve): revolve.operation
+        case .stepImport(let stepImport): stepImport.operation
         case .boolean, .transform, .fillet, .chamfer, .shell, .sketch, .pattern, .mirror, .hole: nil
         }
     }
@@ -243,7 +264,7 @@ extension FeatureKind {
 
     func affectedBody(newBody: String?) -> String? {
         switch self {
-        case .primitive, .extrude, .revolve: solidOperation?.targetBody ?? newBody
+        case .primitive, .extrude, .revolve, .stepImport: solidOperation?.targetBody ?? newBody
         case .sketch: nil
         case .boolean(let boolean): boolean.target
         case .transform(let transform): transform.body
@@ -271,7 +292,7 @@ extension FeatureKind {
             if case .upToFace(_, let face) = extrude.extent { [face] } else { [] }
         case .revolve(let revolve):
             if case .edge(_, let edge) = revolve.axis { [edge] } else { [] }
-        case .primitive, .boolean, .transform, .pattern: []
+        case .primitive, .boolean, .transform, .pattern, .stepImport: []
         }
     }
 
@@ -315,7 +336,7 @@ extension FeatureKind {
                 revolve.axis = .edge(body: body, edge: edge.renamingFeature(old, to: new))
             }
             self = .revolve(revolve)
-        case .primitive, .boolean, .transform, .pattern:
+        case .primitive, .boolean, .transform, .pattern, .stepImport:
             break
         }
     }

@@ -38,6 +38,7 @@ extension FeatureKind {
         case .shell(let shell): [shell.body]
         case .pattern(let pattern): [pattern.body]
         case .hole(let hole): [hole.body]
+        case .stepImport(let stepImport): stepImport.operation.targetBody.map { [$0] } ?? []
         case .mirror(let mirror):
             if case .face(let body, _, _) = mirror.plane, body != mirror.body {
                 [mirror.body, body]
@@ -58,6 +59,9 @@ extension FeatureKind {
         case .primitive(var primitive):
             primitive.operation = primitive.operation.renamingBody(rename)
             self = .primitive(primitive)
+        case .stepImport(var stepImport):
+            stepImport.operation = stepImport.operation.renamingBody(rename)
+            self = .stepImport(stepImport)
         case .sketch(var sketch):
             if case .face(let body, let face, let offset) = sketch.plane {
                 sketch.plane = .face(body: rename(body), face: face, offset: offset)
