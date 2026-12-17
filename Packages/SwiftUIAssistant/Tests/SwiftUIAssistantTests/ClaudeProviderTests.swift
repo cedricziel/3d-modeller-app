@@ -205,6 +205,20 @@ struct ClaudeProviderTests {
         #expect(content[1]["text"] as? String == "add a hole")
     }
 
+    @Test("Every tool asks for its input to be streamed as it is generated")
+    func eagerInputStreaming() async throws {
+        let provider = ClaudeProvider(apiKey: "test")
+        let tools = [
+            MockTool(id: "a", name: "a", description: "d"),
+            MockTool(id: "b", name: "b", description: "d", parameters: [.optionalString("x", description: "x")]),
+        ]
+        let request = try await provider.buildRequest(systemPrompt: "s", messages: [.user("x")], tools: tools)
+        let sent = try #require(try body(of: request)["tools"] as? [[String: Any]])
+
+        #expect(sent.count == 2)
+        #expect(sent.allSatisfy { $0["eager_input_streaming"] as? Bool == true })
+    }
+
     @Test("Tool parameters with a custom schema are sent unchanged")
     func customParameterSchema() async throws {
         let provider = ClaudeProvider(apiKey: "test")

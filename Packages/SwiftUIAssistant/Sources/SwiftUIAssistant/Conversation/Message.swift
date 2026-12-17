@@ -5,7 +5,8 @@ public struct Message: Identifiable, Sendable, Equatable {
     public let id: UUID
     public let role: Role
     public let content: String
-    public let toolCalls: [ToolCall]?
+    /// The tool calls of an assistant turn; the assistant updates their status, result and duration as they run
+    public internal(set) var toolCalls: [ToolCall]?
     public let toolCallId: String?
     /// Provider-native content blocks, replayed verbatim on the next request
     public let rawContent: [JSONValue]?

@@ -192,6 +192,42 @@ enum SSEFixtures {
 
             """
 
+    /// Eager input streaming sends fragments that are not valid JSON until the last one arrives
+    static let eagerToolUse =
+        messageStart + """
+            event: content_block_start
+            data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"add_sketch","input":{}}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"na"}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"me\\": \\"Base\\", \\"size\\": 12."}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"5, \\"closed\\": tr"}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"ue}"}}
+
+            event: content_block_stop
+            data: {"type":"content_block_stop","index":0}
+
+
+            """ + messageDelta(stopReason: "tool_use", outputTokens: 30) + messageStop
+
+    /// A tool_use block that has started but not finished
+    static let partialToolUse =
+        messageStart + """
+            event: content_block_start
+            data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"add_sketch","input":{}}}
+
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"na"}}
+
+
+            """
+
     static let overloadedError = """
         event: error
         data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
