@@ -64,7 +64,7 @@ extension Kernel {
         }
     }
 
-    private static func wire(_ loop: [ProfileCurve], on plane: ProfilePlane) throws -> Wire {
+    static func wire(_ loop: [ProfileCurve], on plane: ProfilePlane) throws -> Wire {
         let pieces = try loop.map { curve -> Wire in
             let piece: Wire? =
                 switch curve.geometry {
@@ -101,9 +101,14 @@ extension Kernel {
                     feature: feature)
                 pieces.append(Solid(shape: shape, faceNames: names))
             }
-            var result = pieces[0]
-            for piece in pieces.dropFirst() { result = try boolean(.union, result, piece, feature: feature) }
-            return result
+            return try fuse(pieces, feature: feature)
         }
+    }
+
+    /// The pieces joined into one value.
+    static func fuse(_ pieces: [Solid], feature: String) throws -> Solid {
+        var result = pieces[0]
+        for piece in pieces.dropFirst() { result = try boolean(.union, result, piece, feature: feature) }
+        return result
     }
 }
