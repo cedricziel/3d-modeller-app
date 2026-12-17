@@ -7,7 +7,7 @@ import SwiftUIAssistant
 @MainActor
 struct ContentView: View {
     let document: CADModelDocument
-    @AppStorage("llmApiKey") private var llmApiKey = ""
+    @Environment(APIKeyStore.self) private var apiKeys
     @SceneStorage("inspectorShown") private var inspectorShown = true
     @SceneStorage("inspectorTab") private var inspectorTab = InspectorTab.assistant
     @State private var framingRequest = 0
@@ -89,7 +89,7 @@ struct ContentView: View {
                 .help("Toggle Inspector (⌃⌘I)")
             }
         }
-        .task(id: llmApiKey) {
+        .task(id: apiKeys.key) {
             setupAssistant()
         }
         .focusedSceneValue(\.exportAction, ExportAction { isExporting = true })
@@ -197,13 +197,13 @@ struct ContentView: View {
 
     /// Rebuilt whenever the key changes, so a key entered in Settings reaches open windows.
     private func setupAssistant() {
-        guard !llmApiKey.isEmpty else {
+        guard !apiKeys.key.isEmpty else {
             assistant = nil
             return
         }
 
         assistant = Assistant(
-            provider: ClaudeProvider(apiKey: llmApiKey),
+            provider: ClaudeProvider(apiKey: apiKeys.key),
             tools: CADTools.all(session: session),
             contextProvider: { [session] in session.assistantContext() },
             configuration: CADAssistantPrompt.configuration
@@ -323,4 +323,5 @@ private struct AssistantNotConfiguredView: View {
 
 #Preview {
     ContentView(document: CADModelDocument())
+        .environment(APIKeyStore(storage: InMemorySecretStorage()))
 }

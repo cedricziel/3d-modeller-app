@@ -1,11 +1,10 @@
+import CADAssistantTools
 import Foundation
+import SwiftUIAssistant
 
 public enum APIKey {
-    static let appSuite = "com.example.3dmodeller"
-    static let appDefaultsKey = "llmApiKey"
-
     public static func resolve(
-        environment: [String: String], useAppKey: Bool, savedInApp: () -> String?
+        environment: [String: String], useAppKey: Bool, savedInApp: () throws(UsageError) -> String?
     ) throws(UsageError) -> String {
         if let key = environment["ANTHROPIC_API_KEY"]?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
             return key
@@ -13,20 +12,31 @@ public enum APIKey {
         guard useAppKey else {
             throw UsageError("Set ANTHROPIC_API_KEY, or pass --app-key to use the key saved in the app's settings.")
         }
-        guard let key = savedInApp()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
+        guard let key = try savedInApp()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
             throw UsageError("The app has no saved API key; add one in the app's Settings or set ANTHROPIC_API_KEY.")
         }
         return key
     }
 
-    /// The key the app stores in its settings. The app is sandboxed, so its preferences usually live in its container.
-    public static func savedInApp() -> String? {
-        if let key = UserDefaults(suiteName: appSuite)?.string(forKey: appDefaultsKey), !key.isEmpty { return key }
-        let container = FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Containers/\(appSuite)/Data/Library/Preferences/\(appSuite).plist")
-        guard let data = try? Data(contentsOf: container),
+    /// The key saved in the app's settings, from its login keychain item. macOS asks the user to allow `cadbench` to
+    /// read the item, because the app created it. A key the app has not moved to the keychain yet is read from the
+    /// sandboxed app's preferences.
+    public static func savedInApp() throws(UsageError) -> String? {
+        let app = AppCredentials.service
+        let preferences = FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Library/Containers/\(app)/Data/Library/Preferences/\(app).plist")
+        return try savedInApp(keychain: KeychainSecretStorage(service: app), legacyPreferences: preferences)
+    }
+
+    static func savedInApp(keychain: any SecretStorage, legacyPreferences: URL) throws(UsageError) -> String? {
+        do {
+            if let key = try keychain.read(account: AppCredentials.account), !key.isEmpty { return key }
+        } catch {
+            throw UsageError("Could not read the app's API key from the keychain: \(error.localizedDescription)")
+        }
+        guard let data = try? Data(contentsOf: legacyPreferences),
             let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return nil }
-        return values[appDefaultsKey] as? String
+        return values[AppCredentials.legacyDefaultsKey] as? String
     }
 }
