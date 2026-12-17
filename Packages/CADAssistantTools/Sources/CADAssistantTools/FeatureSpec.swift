@@ -18,14 +18,15 @@ struct FeatureSpec: Equatable {
     ]
     static let types = [
         "box", "cylinder", "sphere", "cone", "torus", "boolean", "transform", "fillet", "chamfer", "shell", "extrude",
-        "revolve",
+        "revolve", "pattern", "mirror",
     ]
     static let dimensionKeys = [
         "width", "depth", "height", "radius", "bottomRadius", "topRadius", "majorRadius", "minorRadius", "distance",
-        "thickness", "angle",
+        "thickness", "angle", "count", "spacing", "offset",
     ]
     static let keys =
         ["type"] + dimensionKeys + ["placement", "operation", "body", "tools", "edges", "faces"] + sketchKeys
+        + patternKeys
     static let solidOperations = ["newBody", "join", "cut", "intersect"]
     static let booleanOperations = ["union", "subtract", "intersect"]
 
@@ -46,6 +47,10 @@ struct FeatureSpec: Equatable {
     var face: GeometryReference?
     var axis: String?
     var referenceBody: String?
+    var layout: String?
+    var direction: [String: Scalar] = [:]
+    var origin: [String: Scalar] = [:]
+    var plane: String?
 
     init() {}
 
@@ -84,8 +89,8 @@ struct FeatureSpec: Equatable {
         case .sketch: type = "sketch"
         case .extrude(let extrude): setExtrude(extrude)
         case .revolve(let revolve): setRevolve(revolve)
-        case .pattern: type = "pattern"
-        case .mirror: type = "mirror"
+        case .pattern(let pattern): setPattern(pattern)
+        case .mirror(let mirror): setMirror(mirror)
         }
     }
 
@@ -113,6 +118,7 @@ struct FeatureSpec: Equatable {
         edges = try arguments.strings("edges", "edge names or filters")?.map(GeometryReference.init(parsing:))
         faces = try arguments.strings("faces", "face names or filters")?.map(GeometryReference.init(parsing:))
         try readSketchFields(arguments)
+        try readPatternFields(arguments)
     }
 
     /// A direction is given whole: components left out are 0, so an edit replaces the old axis.
@@ -175,6 +181,11 @@ struct FeatureSpec: Equatable {
         if let face { merged.face = face }
         if let axis { merged.axis = axis }
         if let referenceBody { merged.referenceBody = referenceBody }
+        if let layout { merged.layout = layout }
+        if !direction.isEmpty { merged.direction = direction }
+        if !origin.isEmpty { merged.origin = origin }
+        if let plane { (merged.plane, merged.face, merged.referenceBody) = (plane, nil, nil) }
+        if face != nil { merged.plane = nil }
         return merged
     }
 
@@ -183,7 +194,16 @@ struct FeatureSpec: Equatable {
     func kind(given: FeatureSpec) throws(ToolError) -> FeatureKind {
         guard let type else { throw ToolError("Missing 'type'. Types: \(Self.types.joined(separator: ", ")).") }
         if type == "sketch" { throw ToolError("Use edit_sketch to change a sketch.") }
-        if type != "extrude" && type != "revolve", let key = given.sketchKeysGiven.first {
+        let sketchKeysAllowed: Set<String> =
+            switch type {
+            case "extrude", "revolve": Set(Self.sketchKeys)
+            case "mirror": ["face", "referenceBody"]
+            default: []
+            }
+        if let key = given.sketchKeysGiven.first(where: { !sketchKeysAllowed.contains($0) }) {
+            throw ToolError("A \(type) does not take '\(key)'.")
+        }
+        if type != "pattern" && type != "mirror", let key = given.patternKeysGiven.first {
             throw ToolError("A \(type) does not take '\(key)'.")
         }
         let placement = Placement(
@@ -211,6 +231,10 @@ struct FeatureSpec: Equatable {
             return try extrudeKind(given: given)
         case "revolve":
             return try revolveKind(given: given)
+        case "pattern":
+            return try patternKind(given: given)
+        case "mirror":
+            return try mirrorKind(given: given)
         default:
             try given.reject(tools: true, references: true, type: type)
             let names = Self.shapeDimensions[type] ?? []
@@ -309,8 +333,9 @@ extension ToolSchemas {
                     boolean: combine bodies. transform: move or rotate a body. fillet: round 'edges' of 'body' by \
                     radius. chamfer: bevel 'edges' of 'body' by distance. shell: hollow 'body' with walls thickness \
                     thick inside it, open at 'faces'. extrude: sweep closed regions of 'sketch' along its plane's \
-                    normal. revolve: turn closed regions of 'sketch' about 'axis'. Sketches themselves are added with \
-                    add_sketch.
+                    normal. revolve: turn closed regions of 'sketch' about 'axis'. pattern: join 'count' copies of \
+                    'body' in a row or around an axis. mirror: join the mirror image of 'body' across a plane. \
+                    Sketches themselves are added with add_sketch.
                     """,
                 values: FeatureSpec.types, required: typeRequired),
             scalar("width", "Box size along X in mm."),
@@ -326,7 +351,30 @@ extension ToolSchemas {
                 "Chamfer distance on both faces in mm; extrude: how far along the sketch normal (distance and "
                     + "symmetric extents)."),
             scalar("thickness", "Shell wall thickness in mm, measured inward."),
-            scalar("angle", "revolve: degrees, more than 0 and at most 360 (the default)."),
+            scalar(
+                "angle",
+                "revolve: degrees, more than 0 and at most 360 (the default). circular pattern: the sweep in degrees; "
+                    + "360 (the default) spreads the copies evenly, less puts the last copy at that angle."),
+            scalar("count", "pattern: how many there are, the original included; a whole number of at least 2."),
+            scalar("spacing", "linear pattern: the distance between neighbouring copies in mm."),
+            scalar("offset", "mirror: moves the plane this many mm along its normal."),
+            .enumParameter(
+                "layout", description: "pattern: linear (the default) or circular.", values: FeatureSpec.layouts,
+                required: false),
+            .custom(
+                "direction",
+                description: """
+                    linear pattern: the way the copies step, such as {"x": 1}. circular pattern: the axis they turn \
+                    about, counter-clockwise; Z by default. Left-out components are 0.
+                    """,
+                schema: vector.objectValue ?? [:]),
+            .custom(
+                "origin", description: "circular pattern: a point on the axis, in mm; the origin by default.",
+                schema: vector.objectValue ?? [:]),
+            .enumParameter(
+                "plane",
+                description: "mirror: the base plane to mirror across (YZ mirrors across X = 0); or give 'face'.",
+                values: FeatureSpec.basePlanes, required: false),
             .custom(
                 "placement",
                 description: """
@@ -346,7 +394,7 @@ extension ToolSchemas {
                 "body",
                 description: """
                     A body name such as Body1. Solids: the body to join, cut or intersect. boolean: the target body. \
-                    transform: the body to move. fillet, chamfer, shell: the body to change.
+                    transform: the body to move. fillet, chamfer, shell, pattern, mirror: the body to change.
                     """),
             .custom(
                 "tools", description: "boolean only: the bodies combined into 'body'. They are used up.",
@@ -387,7 +435,8 @@ extension ToolSchemas {
                     "extrude by distance: go against the sketch normal, e.g. to cut into the face the sketch lies on.",
                 required: false),
             .optionalString(
-                "face", description: "extrude upToFace: a face name or filter matching one planar face."),
+                "face",
+                description: "extrude upToFace, mirror: a face name or filter matching one planar face."),
             .optionalString(
                 "axis",
                 description: """
@@ -396,7 +445,8 @@ extension ToolSchemas {
                     """),
             .optionalString(
                 "referenceBody",
-                description: "The body an upToFace 'face' or an edge 'axis' belongs to; defaults to 'body'."),
+                description:
+                    "The body an upToFace or mirror 'face' or an edge 'axis' belongs to; defaults to 'body'."),
         ]
     }
 }
