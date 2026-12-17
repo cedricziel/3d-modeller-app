@@ -25,6 +25,8 @@ extension FeatureKind {
         case .sketch: "Sketch"
         case .extrude: "Extrude"
         case .revolve: "Revolve"
+        case .pattern: "Pattern"
+        case .mirror: "Mirror"
         }
     }
 
@@ -46,6 +48,8 @@ extension FeatureKind {
         case .sketch: "pencil.and.outline"
         case .extrude: "arrow.up.square"
         case .revolve: "arrow.triangle.2.circlepath"
+        case .pattern: "square.grid.3x1.below.line.grid.1x2"
+        case .mirror: "arrow.left.and.right.righttriangle.left.righttriangle.right"
         }
     }
 
@@ -100,6 +104,29 @@ extension FeatureKind {
                 FeatureProperty(label: "Axis", value: revolve.axis.label),
                 FeatureProperty(label: "Angle", value: "\(revolve.angle)°"),
                 FeatureProperty(label: "Operation", value: revolve.operation.label),
+            ]
+        case .pattern(let pattern):
+            let layout: [FeatureProperty] =
+                switch pattern.layout {
+                case .linear(let direction, let spacing):
+                    [
+                        FeatureProperty(label: "Direction", value: direction.label),
+                        FeatureProperty(label: "Spacing", value: spacing.description),
+                    ]
+                case .circular(let origin, let axis, let angle):
+                    [
+                        FeatureProperty(label: "Axis", value: "\(axis.label) through \(origin.label)"),
+                        FeatureProperty(label: "Angle", value: "\(angle)°"),
+                    ]
+                }
+            return [
+                FeatureProperty(label: "Body", value: pattern.body),
+                FeatureProperty(label: "Count", value: pattern.count.description),
+            ] + layout
+        case .mirror(let mirror):
+            return [
+                FeatureProperty(label: "Body", value: mirror.body),
+                FeatureProperty(label: "Plane", value: mirror.plane.label),
             ]
         }
     }
