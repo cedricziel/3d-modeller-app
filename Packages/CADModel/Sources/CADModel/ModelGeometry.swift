@@ -139,6 +139,8 @@ private struct NoKernel: GeometryKernel {
     { throw unavailable }
     func boolean(_ operation: BooleanOperation, _ target: Never, _ tool: Never, feature: String) throws -> Never {}
     func transform(_ body: Never, by placement: ResolvedPlacement) throws -> Never {}
+    func pattern(_ body: Never, copies: [ResolvedPlacement], feature: String) throws -> Never {}
+    func mirror(_ body: Never, planeOrigin: SIMD3<Double>, normal: SIMD3<Double>, feature: String) throws -> Never {}
     func fillet(_ body: Never, edges: [Int], radius: Double, feature: String) throws -> Never {}
     func chamfer(_ body: Never, edges: [Int], distance: Double, feature: String) throws -> Never {}
     func shell(_ body: Never, faces: [Int], thickness: Double, feature: String) throws -> Never {}

@@ -36,6 +36,13 @@ extension FeatureKind {
         case .fillet(let fillet): [fillet.body]
         case .chamfer(let chamfer): [chamfer.body]
         case .shell(let shell): [shell.body]
+        case .pattern(let pattern): [pattern.body]
+        case .mirror(let mirror):
+            if case .face(let body, _, _) = mirror.plane, body != mirror.body {
+                [mirror.body, body]
+            } else {
+                [mirror.body]
+            }
         case .sketch(let sketch):
             if case .face(let body, _, _) = sketch.plane { [body] } else { [] }
         case .extrude(let extrude):
@@ -81,6 +88,15 @@ extension FeatureKind {
         case .shell(var shell):
             shell.body = rename(shell.body)
             self = .shell(shell)
+        case .pattern(var pattern):
+            pattern.body = rename(pattern.body)
+            self = .pattern(pattern)
+        case .mirror(var mirror):
+            mirror.body = rename(mirror.body)
+            if case .face(let body, let face, let offset) = mirror.plane {
+                mirror.plane = .face(body: rename(body), face: face, offset: offset)
+            }
+            self = .mirror(mirror)
         }
     }
 }

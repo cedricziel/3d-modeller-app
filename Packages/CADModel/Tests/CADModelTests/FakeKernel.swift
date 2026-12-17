@@ -151,6 +151,23 @@ final class FakeKernel: GeometryKernel {
         return body
     }
 
+    /// Records the call; each copy adds the body's volume and faces.
+    func pattern(_ body: FakeBody, copies: [ResolvedPlacement], feature: String) throws -> FakeBody {
+        record("pattern \(Scalar.number(body.volume)) x\(copies.count + 1) as \(feature)")
+        var result = body
+        result.volume *= Double(copies.count + 1)
+        return result
+    }
+
+    func mirror(_ body: FakeBody, planeOrigin: SIMD3<Double>, normal: SIMD3<Double>, feature: String) throws
+        -> FakeBody
+    {
+        record("mirror \(Scalar.number(body.volume)) as \(feature)")
+        var result = body
+        result.volume *= 2
+        return result
+    }
+
     /// Records the call; each selected edge adds a face `<feature>.face[i]` and takes one unit of volume.
     func fillet(_ body: FakeBody, edges: [Int], radius: Double, feature: String) throws -> FakeBody {
         try dressUp("fillet", body, edges, radius, feature)

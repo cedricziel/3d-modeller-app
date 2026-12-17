@@ -86,6 +86,15 @@ extension FeatureKind {
             case .throughAll, .upToFace: []
             }
         case .revolve(let revolve): [("angle", revolve.angle)]
+        case .pattern(let pattern):
+            switch pattern.layout {
+            case .linear(let direction, let spacing):
+                [("count", pattern.count), ("spacing", spacing)] + direction.scalarFields("direction")
+            case .circular(let origin, let axis, let angle):
+                [("count", pattern.count), ("angle", angle)] + origin.scalarFields("origin")
+                    + axis.scalarFields("axis")
+            }
+        case .mirror(let mirror): [("plane.offset", mirror.plane.offset)]
         }
     }
 
@@ -143,5 +152,11 @@ extension Joint {
             scalar.map { (field, $0) }
         }
         return offsets + limits + (value.map { [("value", $0)] } ?? [])
+    }
+}
+
+extension Vector3 {
+    func scalarFields(_ key: String) -> [(String, Scalar)] {
+        [("\(key).x", x), ("\(key).y", y), ("\(key).z", z)]
     }
 }

@@ -92,6 +92,32 @@ struct FakeKernel: GeometryKernel {
             boundsMax: body.boundsMax + placement.translation, topology: body.topology)
     }
 
+    /// Each copy adds the body's volume; the bounds grow to hold every copy.
+    func pattern(_ body: FakeBody, copies: [ResolvedPlacement], feature _: String) throws -> FakeBody {
+        let images = copies.map { placement in Self.corners(body).map { RigidTransform(placement).point($0) } }
+        return Self.joined(body, images.flatMap(\.self), volume: body.volume * Double(copies.count + 1))
+    }
+
+    func mirror(_ body: FakeBody, planeOrigin: SIMD3<Double>, normal: SIMD3<Double>, feature _: String) throws
+        -> FakeBody
+    {
+        let n = simd_normalize(normal)
+        let image = Self.corners(body).map { $0 - 2 * simd_dot($0 - planeOrigin, n) * n }
+        return Self.joined(body, image, volume: body.volume * 2)
+    }
+
+    private static func corners(_ body: FakeBody) -> [SIMD3<Double>] {
+        let (low, high) = (body.boundsMin, body.boundsMax)
+        return [low.x, high.x].flatMap { x in [low.y, high.y].flatMap { y in [low.z, high.z].map { SIMD3(x, y, $0) } } }
+    }
+
+    private static func joined(_ body: FakeBody, _ points: [SIMD3<Double>], volume: Double) -> FakeBody {
+        let all = corners(body) + points
+        return FakeBody(
+            volume: volume, boundsMin: all.dropFirst().reduce(all[0], simd_min),
+            boundsMax: all.dropFirst().reduce(all[0], simd_max), topology: body.topology)
+    }
+
     /// Each selected edge takes one unit of volume and adds a face `<feature>.face[i]`.
     func fillet(_ body: FakeBody, edges: [Int], radius: Double, feature: String) throws -> FakeBody {
         try dressUp(body, edges, radius, feature)

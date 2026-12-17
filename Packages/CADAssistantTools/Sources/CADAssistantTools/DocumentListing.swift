@@ -84,6 +84,18 @@ public enum DocumentListing {
             return extrudeSummary(extrude) + arrow
         case .revolve(let revolve):
             return revolveSummary(revolve) + arrow
+        case .pattern(let pattern):
+            let count = Format.operand(pattern.count)
+            return switch pattern.layout {
+            case .linear(let direction, let spacing):
+                "pattern \(pattern.body) ×\(count) along \(Format.vector(direction)) every \(Format.operand(spacing))"
+                    + arrow
+            case .circular(let origin, let axis, let angle):
+                "pattern \(pattern.body) ×\(count) over \(Format.operand(angle))° about \(Format.vector(axis))"
+                    + (isOrigin(origin) ? "" : " through \(Format.vector(origin))") + arrow
+            }
+        case .mirror(let mirror):
+            return "mirror \(mirror.body) across \(planeText(mirror.plane))" + arrow
         }
     }
 
