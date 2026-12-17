@@ -18,7 +18,7 @@ struct FeatureSpec: Equatable {
     ]
     static let types = [
         "box", "cylinder", "sphere", "cone", "torus", "boolean", "transform", "fillet", "chamfer", "shell", "extrude",
-        "revolve", "pattern", "mirror", "hole",
+        "revolve", "sweep", "loft", "pattern", "mirror", "hole",
     ]
     static let dimensionKeys = [
         "width", "depth", "height", "radius", "bottomRadius", "topRadius", "majorRadius", "minorRadius", "distance",
@@ -26,7 +26,7 @@ struct FeatureSpec: Equatable {
     ]
     static let keys =
         ["type"] + dimensionKeys + ["placement", "operation", "body", "tools", "edges", "faces"] + sketchKeys
-        + patternKeys + holeKeys
+        + patternKeys + holeKeys + sweepLoftKeys
     static let solidOperations = ["newBody", "join", "cut", "intersect"]
     static let booleanOperations = ["union", "subtract", "intersect"]
 
@@ -53,6 +53,10 @@ struct FeatureSpec: Equatable {
     var plane: String?
     var positions: [HolePosition]?
     var head: HoleHead?
+    var path: String?
+    var pathEntities: [String]?
+    var sections: [LoftSection]?
+    var ruled: Bool?
     /// The file of a STEP import, which only import_step sets.
     var importedFile: STEPImportFeature?
 
@@ -88,8 +92,8 @@ struct FeatureSpec: Equatable {
         case .sketch: type = "sketch"
         case .extrude(let extrude): setExtrude(extrude)
         case .revolve(let revolve): setRevolve(revolve)
-        case .sweep: type = "sweep"
-        case .loft: type = "loft"
+        case .sweep(let sweep): setSweep(sweep)
+        case .loft(let loft): setLoft(loft)
         case .pattern(let pattern): setPattern(pattern)
         case .mirror(let mirror): setMirror(mirror)
         case .hole(let hole): setHole(hole)
@@ -126,6 +130,7 @@ struct FeatureSpec: Equatable {
         try readSketchFields(arguments)
         try readPatternFields(arguments)
         try readHoleFields(arguments)
+        try readSweepLoftFields(arguments)
     }
 
     /// A direction is given whole: components left out are 0, so an edit replaces the old axis.
@@ -195,6 +200,11 @@ struct FeatureSpec: Equatable {
         if face != nil { merged.plane = nil }
         if let positions { merged.positions = positions }
         if let head { merged.head = head }
+        if let path { (merged.path, merged.pathEntities, merged.edges) = (path, nil, nil) }
+        if edges != nil { (merged.path, merged.pathEntities) = (nil, nil) }
+        if let pathEntities { merged.pathEntities = pathEntities }
+        if let sections { merged.sections = sections }
+        if let ruled { merged.ruled = ruled }
         return merged
     }
 
@@ -206,6 +216,7 @@ struct FeatureSpec: Equatable {
         let sketchKeysAllowed: Set<String> =
             switch type {
             case "extrude", "revolve": Set(Self.sketchKeys)
+            case "sweep": ["sketch", "regions", "referenceBody"]
             case "mirror": ["face", "referenceBody"]
             case "hole": ["face", "extent"]
             default: []
@@ -217,6 +228,12 @@ struct FeatureSpec: Equatable {
             throw ToolError("A \(type) does not take '\(key)'.")
         }
         if type != "hole", let key = given.holeKeysGiven.first {
+            throw ToolError("A \(type) does not take '\(key)'.")
+        }
+        if type != "sweep", let key = given.sweepKeysGiven.first {
+            throw ToolError("A \(type) does not take '\(key)'.")
+        }
+        if type != "loft", let key = given.loftKeysGiven.first {
             throw ToolError("A \(type) does not take '\(key)'.")
         }
         let placement = Placement(
@@ -244,6 +261,10 @@ struct FeatureSpec: Equatable {
             return try extrudeKind(given: given)
         case "revolve":
             return try revolveKind(given: given)
+        case "sweep":
+            return try sweepKind(given: given)
+        case "loft":
+            return try loftKind(given: given)
         case "pattern":
             return try patternKind(given: given)
         case "mirror":
@@ -356,7 +377,9 @@ extension ToolSchemas {
                     boolean: combine bodies. transform: move or rotate a body. fillet: round 'edges' of 'body' by \
                     radius. chamfer: bevel 'edges' of 'body' by distance. shell: hollow 'body' with walls thickness \
                     thick inside it, open at 'faces'. extrude: sweep closed regions of 'sketch' along its plane's \
-                    normal. revolve: turn closed regions of 'sketch' about 'axis'. pattern: join 'count' copies of \
+                    normal. revolve: turn closed regions of 'sketch' about 'axis'. sweep: move closed regions of \
+                    'sketch' along a 'path' sketch or body 'edges'. loft: a solid through the closed regions of two \
+                    or more 'sections' in order. pattern: join 'count' copies of \
                     'body' in a row or around an axis. mirror: join the mirror image of 'body' across a plane. \
                     hole: drill 'body' at 'positions' on a planar 'face', with an optional counterbore or countersink. \
                     Sketches themselves are added with add_sketch.
@@ -451,7 +474,8 @@ extension ToolSchemas {
                 description: """
                     fillet and chamfer: the edges, each a name such as edge(Plate.front, Plate.top) or a filter such \
                     as "parallel Z and farthest +X" or "circular r=2.75". A name must match one edge; a filter may \
-                    match several. Call find_geometry to see names.
+                    match several. Call find_geometry to see names. sweep: the straight or circular edges of \
+                    'referenceBody' that form the path, joined end to end.
                     """,
                 schema: ["type": "array", "items": ["type": "string"]]),
             .custom(
@@ -460,12 +484,13 @@ extension ToolSchemas {
                     shell: the faces to open, each a name such as Plate.top or a filter such as "normal +Z".
                     """,
                 schema: ["type": "array", "items": ["type": "string"]]),
-            .optionalString("sketch", description: "extrude, revolve: the sketch feature whose closed regions to use."),
+            .optionalString(
+                "sketch", description: "extrude, revolve, sweep: the sketch feature whose closed regions to use."),
             .custom(
                 "regions",
                 description: """
-                    extrude, revolve: which closed loops to use, each named by one entity of the loop (circle1); the \
-                    loops directly inside a chosen loop become holes. Leave out for every region.
+                    extrude, revolve, sweep: which closed loops to use, each named by one entity of the loop \
+                    (circle1); the loops directly inside a chosen loop become holes. Leave out for every region.
                     """,
                 schema: ["type": "array", "items": ["type": "string"]]),
             .enumParameter(
@@ -494,7 +519,8 @@ extension ToolSchemas {
             .optionalString(
                 "referenceBody",
                 description:
-                    "The body an upToFace or mirror 'face' or an edge 'axis' belongs to; defaults to 'body'."),
-        ]
+                    "The body an upToFace or mirror 'face', an edge 'axis' or sweep 'edges' belong to; defaults to "
+                    + "'body'."),
+        ] + sweepLoftParameters
     }
 }

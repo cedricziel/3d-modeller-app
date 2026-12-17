@@ -89,10 +89,8 @@ extension FeatureSpec {
             guard let face else {
                 throw ToolError("An extrude up to a face needs 'face', a face name or filter matching one face.")
             }
-            guard let owner = referenceBody ?? operation.targetBody else {
-                throw ToolError("An extrude up to a face needs 'referenceBody', the body the face belongs to.")
-            }
-            extent = .upToFace(body: owner, face: face)
+            extent = .upToFace(
+                body: try owningBody(operation, "An extrude up to a face", of: "the face belongs"), face: face)
         }
         return .extrude(
             ExtrudeFeature(
@@ -122,10 +120,8 @@ extension FeatureSpec {
         default:
             let reference = GeometryReference(parsing: axis)
             if axis.hasPrefix("edge(") || { if case .filter = reference { true } else { false } }() {
-                guard let owner = referenceBody ?? operation.targetBody else {
-                    throw ToolError("An edge axis needs 'referenceBody', the body the edge belongs to.")
-                }
-                revolveAxis = .edge(body: owner, edge: reference)
+                revolveAxis = .edge(
+                    body: try owningBody(operation, "An edge axis", of: "the edge belongs"), edge: reference)
             } else {
                 revolveAxis = .sketchLine(axis)
             }
@@ -134,6 +130,14 @@ extension FeatureSpec {
             RevolveFeature(
                 sketch: sketch, regions: regions ?? [], axis: revolveAxis, angle: dimensions["angle"] ?? 360,
                 operation: operation))
+    }
+
+    /// The body that referenced faces or edges belong to: 'referenceBody', else the operation's target.
+    func owningBody(_ operation: SolidOperation, _ subject: String, of what: String) throws(ToolError) -> String {
+        guard let owner = referenceBody ?? operation.targetBody else {
+            throw ToolError("\(subject) needs 'referenceBody', the body \(what) to.")
+        }
+        return owner
     }
 
     func rejectKeys(_ keys: [String: Bool], type: String) throws(ToolError) {
